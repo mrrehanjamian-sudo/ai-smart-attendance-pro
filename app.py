@@ -1,7 +1,9 @@
 
 import streamlit as st
 import pandas as pd
-from datetime import datetime
+from datetime import datetime, date
+from supabase import create_client
+import hmac
 
 st.set_page_config(
     page_title="AI Smart Attendance Pro",
@@ -9,154 +11,210 @@ st.set_page_config(
     layout="wide"
 )
 
-# Session data
-if "attendance" not in st.session_state:
-    st.session_state.attendance = []
+# ---------------- DATABASE CONNECTION ----------------
 
-if "students" not in st.session_state:
-    st.session_state.students = ["REHAN"]
-
-# Custom design
-st.markdown("""
-<style>
-.stApp {
-    background-color: #0f172a;
-    color: white;
-}
-[data-testid="stSidebar"] {
-    background-color: #111827;
-}
-h1, h2, h3, p, label {
-    color: white !important;
-}
-[data-testid="stMetric"] {
-    background: #1e293b;
-    padding: 20px;
-    border-radius: 12px;
-}
-</style>
-""", unsafe_allow_html=True)
-
-# Sidebar
-st.sidebar.title("🎓 AI Attendance Pro")
-st.sidebar.caption("Face Recognition System")
-
-page = st.sidebar.radio(
-    "MAIN MENU",
-    [
-        "Dashboard",
-        "Live Attendance",
-        "Students",
-        "Attendance Records"
-    ]
-)
-
-st.sidebar.divider()
-st.sidebar.success("System Online")
-
-# Dashboard
-if page == "Dashboard":
-
-    st.title("🎓 AI Smart Attendance Pro")
-    st.caption("Intelligent Face Recognition Attendance Management")
-
-    today = datetime.now().strftime("%Y-%m-%d")
-
-    today_records = [
-        x for x in st.session_state.attendance
-        if x["Date"] == today
-    ]
-
-    col1, col2, col3, col4 = st.columns(4)
-
-    col1.metric("Total Students", len(st.session_state.students))
-    col2.metric("Present Today", len(today_records))
-    col3.metric("Absent Today", max(0, len(st.session_state.students) - len(today_records)))
-    col4.metric("Total Records", len(st.session_state.attendance))
-
-    st.divider()
-
-    st.subheader("Welcome to AI Attendance System")
-
-    st.info(
-        "This platform will recognize registered faces "
-        "and automatically manage attendance."
+@st.cache_resource
+def get_supabase():
+    return create_client(
+        st.secrets["SUPABASE_URL"],
+        st.secrets["SUPABASE_KEY"]
     )
 
-    left, right = st.columns(2)
+try:
+    supabase = get_supabase()
+except Exception as e:
+    st.error("Database connection failed. Please check Secrets.")
+    st.stop()
 
-    with left:
-        st.subheader("🚀 System Features")
-        st.write("✅ AI Face Recognition")
-        st.write("✅ Live Camera Attendance")
-        st.write("✅ Student Management")
-        st.write("✅ Automatic Attendance")
-        st.write("✅ Attendance Reports")
+# ---------------- ADMIN LOGIN ----------------
 
-    with right:
-        st.subheader("📊 Recent Attendance")
+if "logged_in" not in st.session_state:
+    st.session_state.logged_in = False
 
-        if st.session_state.attendance:
+if not st.session_state.logged_in:
+    st.title("🎓 AI Smart Attendance Pro")
+    st.subheader("Admin Login")
+
+    password = st.text_input("Enter Admin Password", type="password")
+
+    if st.button("Login", use_container_width=True):
+        correct_password = st.secrets["ADMIN_PASSWORD"]
+
+        if hmac.compare_digest(password, correct_password):
+            st.session_state.logged_in = True
+            st.rerun()
+        else:
+            st.error("Incorrect password!")
+
+    st.stop()
+
+# ---------------- SIDEBAR ----------------
+
+st.sidebar.title("🎓 AI Smart Attendance")
+st.sidebar.success("Admin Logged In")
+
+menu = st.sidebar.radio(
+    "Navigation",
+    ["Dashboard", "Students", "Mark Attendance", "Attendance Records"]
+)
+
+if st.sidebar.button("Logout"):
+    st.session_state.logged_in = False
+    st.rerun()
+
+# ---------------- DATA FUNCTIONS ----------------
+
+def get_students():
+    return supabase.table("students").select("*").order("id").execute().data
+
+def get_attendance():
+    return supabase.table("attendance_records").select("*").order(
+        "attendance_date", desc=True
+    ).execute().data
+
+# ---------------- DASHBOARD ----------------
+
+if menu == "Dashboard":
+    st.title("📊 AI Smart Attendance Dashboard")
+    st.caption("Welcome to AI Smart Attendance Pro")
+
+    try:
+        students = get_students()
+        records = get_attendance()
+
+        today = str(date.today())
+        today_records = [
+            r for r in records
+            if r["attendance_date"] == today
+        ]
+
+        c1, c2, c3 = st.columns(3)
+
+        c1.metric("Total Students", len(students))
+        c2.metric("Today's Attendance", len(today_records))
+        c3.metric("Total Records", len(records))
+
+        st.subheader("Recent Attendance")
+
+        if records:
             st.dataframe(
-                pd.DataFrame(st.session_state.attendance),
+                pd.DataFrame(records).head(10),
                 use_container_width=True
             )
         else:
             st.info("No attendance records yet.")
 
-# Live Attendance
-elif page == "Live Attendance":
+    except Exception:
+        st.error("Unable to load dashboard data.")
 
-    st.title("📷 Live Face Recognition")
-    st.info("Camera and AI recognition will be connected in the next development step.")
+# ---------------- STUDENTS ----------------
 
-    st.write("Registered student:", ", ".join(st.session_state.students))
+elif menu == "Students":
+    st.title("👨‍🎓 Students Management")
 
-# Students
-elif page == "Students":
+    with st.form("add_student"):
+        name = st.text_input("Student Name")
+        roll = st.text_input("Roll Number")
+        submitted = st.form_submit_button("Add Student")
 
-    st.title("👨‍🎓 Student Management")
+        if submitted:
+            if name.strip() and roll.strip():
+                try:
+                    supabase.table("students").insert({
+                        "name": name.strip(),
+                        "roll_number": roll.strip()
+                    }).execute()
 
-    student_name = st.text_input("Enter Student Name")
+                    st.success("Student added successfully!")
+                    st.rerun()
 
-    if st.button("Add Student"):
-        name = student_name.strip().upper()
-
-        if name and name not in st.session_state.students:
-            st.session_state.students.append(name)
-            st.success(f"{name} added successfully!")
-        elif name in st.session_state.students:
-            st.warning("Student already exists.")
-        else:
-            st.warning("Please enter a name.")
+                except Exception:
+                    st.error("Could not add student. Check if roll number already exists.")
+            else:
+                st.warning("Please enter both name and roll number.")
 
     st.subheader("Registered Students")
 
-    for student in st.session_state.students:
-        st.write("👤", student)
+    try:
+        students = get_students()
 
-# Attendance Records
-elif page == "Attendance Records":
+        if students:
+            st.dataframe(
+                pd.DataFrame(students),
+                use_container_width=True
+            )
+        else:
+            st.info("No students registered yet.")
 
+    except Exception:
+        st.error("Could not load students.")
+
+# ---------------- MARK ATTENDANCE ----------------
+
+elif menu == "Mark Attendance":
+    st.title("📝 Mark Attendance")
+
+    try:
+        students = get_students()
+
+        if not students:
+            st.warning("Please add students first.")
+        else:
+            student_options = {
+                f'{s["name"]} ({s["roll_number"]})': s
+                for s in students
+            }
+
+            selected = st.selectbox(
+                "Select Student",
+                list(student_options.keys())
+            )
+
+            if st.button("Mark Present", use_container_width=True):
+                student = student_options[selected]
+
+                try:
+                    supabase.table("attendance_records").insert({
+                        "student_id": student["id"],
+                        "name": student["name"],
+                        "attendance_date": str(date.today()),
+                        "attendance_time": datetime.now().astimezone().isoformat(),
+                        "status": "Present"
+                    }).execute()
+
+                    st.success(f'Attendance marked for {student["name"]}!')
+
+                except Exception:
+                    st.warning("Attendance may already be marked for today.")
+
+    except Exception:
+        st.error("Unable to load student list.")
+
+# ---------------- ATTENDANCE RECORDS ----------------
+
+elif menu == "Attendance Records":
     st.title("📋 Attendance Records")
 
-    if st.session_state.attendance:
+    try:
+        records = get_attendance()
 
-        df = pd.DataFrame(st.session_state.attendance)
+        if records:
+            df = pd.DataFrame(records)
 
-        st.dataframe(df, use_container_width=True)
+            st.dataframe(df, use_container_width=True)
 
-        csv = df.to_csv(index=False).encode("utf-8")
+            csv = df.to_csv(index=False).encode("utf-8")
 
-        st.download_button(
-            "Download Attendance CSV",
-            csv,
-            "attendance.csv",
-            "text/csv"
-        )
+            st.download_button(
+                "⬇️ Download Attendance CSV",
+                csv,
+                "attendance_records.csv",
+                "text/csv"
+            )
+        else:
+            st.info("No attendance records available.")
 
-    else:
-        st.info("No attendance records available.")
+    except Exception:
+        st.error("Unable to load attendance records.")
 
-st.sidebar.divider()
 st.sidebar.caption("AI Smart Attendance Pro | Version 1.0")
