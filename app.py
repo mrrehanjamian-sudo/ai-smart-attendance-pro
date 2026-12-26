@@ -55,7 +55,7 @@ st.sidebar.success("Admin Logged In")
 
 menu = st.sidebar.radio(
     "Navigation",
-    ["Dashboard", "Students", "Mark Attendance", "Attendance Records"]
+    ["Dashboard", "Groups", "Students", "Mark Attendance", "Attendance Records"]
 )
 
 if st.sidebar.button("Logout"):
@@ -72,40 +72,68 @@ def get_attendance():
         "attendance_date", desc=True
     ).execute().data
 
-# ---------------- DASHBOARD ----------------
 
-if menu == "Dashboard":
-    st.title("📊 AI Smart Attendance Dashboard")
-    st.caption("Welcome to AI Smart Attendance Pro")
+# ---------------- GROUPS MANAGEMENT ----------------
+
+elif menu == "Groups":
+    st.title("🏫 Class / Department Management")
+
+    st.subheader("Create New Group")
+
+    with st.form("add_group"):
+        group_name = st.text_input(
+            "Class / Department / Site Name"
+        )
+
+        group_type = st.selectbox(
+            "Group Type",
+            [
+                "School Class",
+                "College Department",
+                "Construction Site",
+                "Factory Department",
+                "Other"
+            ]
+        )
+
+        description = st.text_area("Description")
+
+        submitted = st.form_submit_button("Create Group")
+
+        if submitted:
+            if group_name.strip():
+                try:
+                    supabase.table("groups").insert({
+                        "group_name": group_name.strip(),
+                        "group_type": group_type,
+                        "description": description.strip()
+                    }).execute()
+
+                    st.success("Group created successfully!")
+                    st.rerun()
+
+                except Exception as e:
+                    st.error(f"Group Error: {e}")
+            else:
+                st.warning("Please enter a group name.")
+
+    st.divider()
+    st.subheader("Registered Groups")
 
     try:
-        students = get_students()
-        records = get_attendance()
+        groups = supabase.table("groups").select("*").order("id").execute().data
 
-        today = str(date.today())
-        today_records = [
-            r for r in records
-            if r["attendance_date"] == today
-        ]
-
-        c1, c2, c3 = st.columns(3)
-
-        c1.metric("Total Students", len(students))
-        c2.metric("Today's Attendance", len(today_records))
-        c3.metric("Total Records", len(records))
-
-        st.subheader("Recent Attendance")
-
-        if records:
+        if groups:
             st.dataframe(
-                pd.DataFrame(records).head(10),
+                pd.DataFrame(groups),
                 use_container_width=True
             )
         else:
-            st.info("No attendance records yet.")
+            st.info("No groups created yet.")
 
-    except    Exception as e:
-        st.error        (f"Dashboard Error: {type(e).__name__}: {e}")
+    except Exception as e:
+        st.error(f"Unable to load groups: {e}")
+
 
 # ---------------- STUDENTS ----------------
 
