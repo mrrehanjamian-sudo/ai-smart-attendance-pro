@@ -104,8 +104,8 @@ if menu == "Dashboard":
         else:
             st.info("No attendance records yet.")
 
-    except Exception as e:
-    st.error(f"Dashboard Error: {type(e).__name__}: {e}")
+    except    Exception as e:
+        st.error        (f"Dashboard Error: {type(e).__name__}: {e}")
 
 # ---------------- STUDENTS ----------------
 
