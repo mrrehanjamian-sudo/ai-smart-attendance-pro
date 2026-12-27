@@ -86,15 +86,18 @@ if menu == "Groups":
         )
 
         group_type = st.selectbox(
-            "Group Type",
-            [
-                "School Class",
-                "College Department",
-                "Construction Site",
-                "Factory Department",
-                "Other"
-            ]
-        )
+    "Group Type",
+    [
+        "School Class",
+        "College Department",
+        "Tuition Class",
+        "Other"
+    ]
+)
+        custom_group_type = ""
+
+if group_type == "Other":
+    custom_group_type = st.text_input("Enter Custom Group Type")
 
         description = st.text_area("Description")
 
@@ -105,7 +108,7 @@ if menu == "Groups":
                 try:
                     supabase.table("groups").insert({
                         "group_name": group_name.strip(),
-                        "group_type": group_type,
+                        "group_type": custom_group_type.strip() if group_type == "Other" else group_type,
                         "description": description.strip()
                     }).execute()
 
