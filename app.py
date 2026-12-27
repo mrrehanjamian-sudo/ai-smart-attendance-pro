@@ -548,98 +548,178 @@ elif menu == "Students":
         st.error(f"Unable to load students: {e}")
 
 
-# ---------------- MARK ATTENDANCE ----------------
+
+# ---------------- CLASS-WISE BULK ATTENDANCE ----------------
 
 elif menu == "Mark Attendance":
 
-    st.title("📝 Mark Student Attendance")
+    st.title("📝 Class-wise Attendance")
+    st.caption("Mark attendance for the entire class in one place.")
 
     try:
         students = get_students()
+        groups = get_groups()
 
-        students = [
+        active_students = [
             s for s in students
             if s.get("is_active", True)
         ]
 
-        groups = get_groups()
+        if not groups:
+            st.warning("Please create a Class / Group first.")
 
-        if not students:
-            st.warning("Please add students first.")
+        elif not active_students:
+            st.warning("Please register students first.")
 
         else:
 
-            group_filter_options = {"All Groups": None}
-
-            for g in groups:
-                group_filter_options[g["group_name"]] = g["id"]
+            group_options = {
+                f'{g["group_name"]} ({g["group_type"]})': g["id"]
+                for g in groups
+            }
 
             selected_group = st.selectbox(
-                "Filter by Class / Group",
-                list(group_filter_options.keys())
+                "Select Class / Group",
+                list(group_options.keys())
             )
 
-            selected_group_id = group_filter_options[selected_group]
+            selected_group_id = group_options[selected_group]
 
-            if selected_group_id is not None:
-                filtered_students = [
-                    s for s in students
-                    if s.get("group_id") == selected_group_id
-                ]
-            else:
-                filtered_students = students
+            class_students = [
+                s for s in active_students
+                if s.get("group_id") == selected_group_id
+            ]
 
-            if not filtered_students:
-                st.warning("No students found in this group.")
+            if not class_students:
+                st.info("No active students registered in this class.")
 
             else:
 
-                student_options = {
-                    f'{s.get("office_student_id", "")} - {s["name"]} ({s["roll_number"]})': s
-                    for s in filtered_students
+                today = date.today().isoformat()
+
+                # Load today's existing attendance
+                all_records = get_attendance()
+
+                today_records = {
+                    r["student_id"]: r
+                    for r in all_records
+                    if str(r["attendance_date"]) == today
                 }
 
-                selected_student = st.selectbox(
-                    "Select Student",
-                    list(student_options.keys())
+                attendance_data = []
+
+                for s in class_students:
+
+                    existing = today_records.get(s["id"])
+
+                    attendance_data.append({
+                        "Student ID / Enrollment No.": (
+                            s.get("office_student_id") or ""
+                        ),
+                        "Student Name": s["name"],
+                        "Roll Number": s["roll_number"],
+                        "Status": (
+                            existing["status"]
+                            if existing
+                            else "Present"
+                        ),
+                        "student_db_id": s["id"]
+                    })
+
+                st.divider()
+
+                st.subheader(f"Attendance for {selected_group}")
+
+                st.write(
+                    f"Date: {date.today().strftime('%d-%m-%Y')}"
                 )
 
-                attendance_status = st.radio(
-                    "Attendance Status",
-                    ["Present", "Absent"],
-                    horizontal=True
+                st.info(
+                    "Default status is Present. "
+                    "Change absent students to Absent before saving."
                 )
+
+                attendance_df = pd.DataFrame(attendance_data)
+
+                edited_df = st.data_editor(
+                    attendance_df,
+                    use_container_width=True,
+                    hide_index=True,
+                    disabled=[
+                        "Student ID / Enrollment No.",
+                        "Student Name",
+                        "Roll Number",
+                        "student_db_id"
+                    ],
+                    column_config={
+                        "Status": st.column_config.SelectboxColumn(
+                            "Attendance Status",
+                            options=["Present", "Absent"],
+                            required=True
+                        ),
+                        "student_db_id": None
+                    },
+                    key=f"class_attendance_{selected_group_id}_{today}"
+                )
+
+                present_total = (
+                    edited_df["Status"] == "Present"
+                ).sum()
+
+                absent_total = (
+                    edited_df["Status"] == "Absent"
+                ).sum()
+
+                col1, col2, col3 = st.columns(3)
+
+                col1.metric("Total Students", len(edited_df))
+                col2.metric("Present", int(present_total))
+                col3.metric("Absent", int(absent_total))
 
                 if st.button(
-                    "Save Attendance",
+                    "💾 Save Class Attendance",
                     use_container_width=True
                 ):
 
-                    student = student_options[selected_student]
-
                     try:
-                        supabase.table("attendance_records").insert({
-                            "student_id": student["id"],
-                            "name": student["name"],
-                            "attendance_date": str(date.today()),
-                            "attendance_time": datetime.now().astimezone().isoformat(),
-                            "status": attendance_status
-                        }).execute()
+                        current_time = datetime.now().astimezone().isoformat()
+
+                        attendance_rows = []
+
+                        for _, row in edited_df.iterrows():
+
+                            attendance_rows.append({
+                                "student_id": int(row["student_db_id"]),
+                                "office_student_id": row[
+                                    "Student ID / Enrollment No."
+                                ],
+                                "name": row["Student Name"],
+                                "roll_number": row["Roll Number"],
+                                "attendance_date": today,
+                                "attendance_time": current_time,
+                                "status": row["Status"]
+                            })
+
+                        supabase.table(
+                            "attendance_records"
+                        ).upsert(
+                            attendance_rows,
+                            on_conflict="student_id,attendance_date"
+                        ).execute()
 
                         st.success(
-                            f'{student["name"]} marked {attendance_status}!'
+                            "Class attendance saved successfully!"
                         )
 
+                        st.rerun()
+
                     except Exception as e:
-                        st.warning(
-                            "Attendance could not be saved. "
-                            "It may already be marked for today."
+                        st.error(
+                            f"Could not save class attendance: {e}"
                         )
-                        st.caption(str(e))
 
     except Exception as e:
         st.error(f"Attendance Error: {e}")
-
 
 # ---------------- ATTENDANCE RECORDS ----------------
 
