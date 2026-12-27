@@ -54,6 +54,7 @@ if not st.session_state.logged_in:
     st.stop()
 
 
+
 # ---------------- SIDEBAR ----------------
 
 st.sidebar.title("🎓 AI Smart Attendance")
@@ -66,14 +67,14 @@ menu = st.sidebar.radio(
         "Groups",
         "Students",
         "Mark Attendance",
-        "Attendance Records"
+        "Attendance Records",
+        "Student Reports"
     ]
 )
 
 if st.sidebar.button("Logout"):
     st.session_state.logged_in = False
     st.rerun()
-
 
 # ---------------- DATA FUNCTIONS ----------------
 
