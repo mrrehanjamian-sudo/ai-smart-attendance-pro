@@ -75,7 +75,7 @@ def get_attendance():
 
 # ---------------- GROUPS MANAGEMENT ----------------
 
-elif menu == "Groups":
+if menu == "Groups":
     st.title("🏫 Class / Department Management")
 
     st.subheader("Create New Group")
