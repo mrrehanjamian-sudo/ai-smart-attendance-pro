@@ -81,25 +81,24 @@ if menu == "Groups":
     st.subheader("Create New Group")
 
     with st.form("add_group"):
-        group_name = st.text_input(
-            "Class / Department / Site Name"
-        )
+    group_name = st.text_input("Class / Department Name")
 
-        group_type = st.selectbox(
-    "Group Type",
-    [
-        "School Class",
-        "College Department",
-        "Tuition Class",
-        "Other"
-    ]
-)
-        custom_group_type = ""
+    group_type = st.selectbox(
+        "Group Type",
+        [
+            "School Class",
+            "College Department",
+            "Tuition Class",
+            "Other"
+        ]
+    )
 
-if group_type == "Other":
-    custom_group_type = st.text_input("Enter Custom Group Type")
+    custom_group_type = ""
 
-        description = st.text_area("Description")
+    if group_type == "Other":
+        custom_group_type = st.text_input("Enter Custom Group Type")
+
+    description = st.text_area("Description")
 
         submitted = st.form_submit_button("Create Group")
 
