@@ -23,8 +23,9 @@ def get_supabase():
 try:
     supabase = get_supabase()
 except Exception as e:
-    st.error("Database connection failed. Please check Secrets.")
+    st.error(f"Database connection failed: {e}")
     st.stop()
+
 
 # ---------------- ADMIN LOGIN ----------------
 
@@ -35,7 +36,10 @@ if not st.session_state.logged_in:
     st.title("🎓 AI Smart Attendance Pro")
     st.subheader("Admin Login")
 
-    password = st.text_input("Enter Admin Password", type="password")
+    password = st.text_input(
+        "Enter Admin Password",
+        type="password"
+    )
 
     if st.button("Login", use_container_width=True):
         correct_password = st.secrets["ADMIN_PASSWORD"]
@@ -48,40 +52,115 @@ if not st.session_state.logged_in:
 
     st.stop()
 
+
 # ---------------- SIDEBAR ----------------
 
 st.sidebar.title("🎓 AI Smart Attendance")
+
 st.sidebar.success("Admin Logged In")
 
 menu = st.sidebar.radio(
     "Navigation",
-    ["Dashboard", "Groups", "Students", "Mark Attendance", "Attendance Records"]
+    [
+        "Dashboard",
+        "Groups",
+        "Students",
+        "Mark Attendance",
+        "Attendance Records"
+    ]
 )
 
 if st.sidebar.button("Logout"):
     st.session_state.logged_in = False
     st.rerun()
 
+
 # ---------------- DATA FUNCTIONS ----------------
 
 def get_students():
-    return supabase.table("students").select("*").order("id").execute().data
+    return (
+        supabase.table("students")
+        .select("*")
+        .order("id")
+        .execute()
+        .data
+    )
+
+
+def get_groups():
+    return (
+        supabase.table("groups")
+        .select("*")
+        .order("id")
+        .execute()
+        .data
+    )
+
 
 def get_attendance():
-    return supabase.table("attendance_records").select("*").order(
-        "attendance_date", desc=True
-    ).execute().data
+    return (
+        supabase.table("attendance_records")
+        .select("*")
+        .order("attendance_date", desc=True)
+        .execute()
+        .data
+    )
+
+
+# ---------------- DASHBOARD ----------------
+
+if menu == "Dashboard":
+
+    st.title("🎓 AI Smart Attendance Dashboard")
+    st.write("Welcome to AI Smart Attendance Pro!")
+
+    try:
+        students = get_students()
+        groups = get_groups()
+        records = get_attendance()
+
+        present_count = sum(
+            1 for r in records if r["status"] == "Present"
+        )
+
+        absent_count = sum(
+            1 for r in records if r["status"] == "Absent"
+        )
+
+        col1, col2, col3, col4 = st.columns(4)
+
+        col1.metric("Total Students", len(students))
+        col2.metric("Total Groups", len(groups))
+        col3.metric("Present Records", present_count)
+        col4.metric("Absent Records", absent_count)
+
+        st.subheader("Recent Attendance")
+
+        if records:
+            st.dataframe(
+                pd.DataFrame(records).head(10),
+                use_container_width=True
+            )
+        else:
+            st.info("No attendance records available.")
+
+    except Exception as e:
+        st.error(f"Dashboard Error: {e}")
 
 
 # ---------------- GROUPS MANAGEMENT ----------------
 
 elif menu == "Groups":
-    st.title("🏫 Class / Department Management")
+
+    st.title("🏫 Class / Group Management")
 
     st.subheader("Create New Group")
 
-    with st.form    ("add_group"):
-        group_name = st.text_input("Class / Department Name")
+    with st.form("add_group"):
+
+        group_name = st.text_input(
+            "Class / Department / Group Name"
+        )
 
         group_type = st.selectbox(
             "Group Type",
@@ -96,107 +175,271 @@ elif menu == "Groups":
         custom_group_type = ""
 
         if group_type == "Other":
-            custom_group_type = st.text_input("Enter Custom Group Type")
+            custom_group_type = st.text_input(
+                "Enter Custom Group Type"
+            )
 
         description = st.text_area("Description")
 
-# ---------------- STUDENTS ----------------
-
-elif menu == "Students":
-    st.title("👨‍🎓 Students Management")
-
-    with st.form("add_student"):
-        name = st.text_input("Student Name")
-        roll = st.text_input("Roll Number")
-        submitted = st.form_submit_button("Add Student")
+        submitted = st.form_submit_button(
+            "Create Group"
+        )
 
         if submitted:
-            if name.strip() and roll.strip():
+
+            final_group_type = (
+                custom_group_type.strip()
+                if group_type == "Other"
+                else group_type
+            )
+
+            if not group_name.strip():
+                st.warning("Please enter a group name.")
+
+            elif not final_group_type:
+                st.warning("Please enter your custom group type.")
+
+            else:
                 try:
-                    supabase.table("students").insert({
-                        "name": name.strip(),
-                        "roll_number": roll.strip()
+                    supabase.table("groups").insert({
+                        "group_name": group_name.strip(),
+                        "group_type": final_group_type,
+                        "description": description.strip()
                     }).execute()
 
-                    st.success("Student added successfully!")
+                    st.success("Group created successfully!")
                     st.rerun()
 
-                except Exception:
-                    st.error("Could not add student. Check if roll number already exists.")
-            else:
-                st.warning("Please enter both name and roll number.")
+                except Exception as e:
+                    st.error(f"Group Error: {e}")
+
+    st.divider()
+
+    st.subheader("Registered Groups")
+
+    try:
+        groups = get_groups()
+
+        if groups:
+            st.dataframe(
+                pd.DataFrame(groups),
+                use_container_width=True
+            )
+        else:
+            st.info("No groups created yet.")
+
+    except Exception as e:
+        st.error(f"Unable to load groups: {e}")
+
+
+# ---------------- STUDENTS MANAGEMENT ----------------
+
+elif menu == "Students":
+
+    st.title("👨‍🎓 Students Management")
+
+    try:
+        groups = get_groups()
+
+        group_options = {
+            "No Group": None
+        }
+
+        for g in groups:
+            label = f'{g["group_name"]} ({g["group_type"]})'
+            group_options[label] = g["id"]
+
+        with st.form("add_student"):
+
+            name = st.text_input("Student Name")
+            roll = st.text_input("Roll Number")
+
+            selected_group = st.selectbox(
+                "Select Class / Group",
+                list(group_options.keys())
+            )
+
+            submitted = st.form_submit_button(
+                "Add Student"
+            )
+
+            if submitted:
+
+                if name.strip() and roll.strip():
+
+                    try:
+                        supabase.table("students").insert({
+                            "name": name.strip(),
+                            "roll_number": roll.strip(),
+                            "group_id": group_options[selected_group]
+                        }).execute()
+
+                        st.success("Student added successfully!")
+                        st.rerun()
+
+                    except Exception as e:
+                        st.error(f"Student Error: {e}")
+
+                else:
+                    st.warning("Please enter name and roll number.")
+
+    except Exception as e:
+        st.error(f"Student form error: {e}")
+
+    st.divider()
 
     st.subheader("Registered Students")
 
     try:
         students = get_students()
+        groups = get_groups()
+
+        group_names = {
+            g["id"]: g["group_name"]
+            for g in groups
+        }
 
         if students:
+
+            display_students = []
+
+            for s in students:
+                display_students.append({
+                    "ID": s["id"],
+                    "Name": s["name"],
+                    "Roll Number": s["roll_number"],
+                    "Group": group_names.get(
+                        s.get("group_id"),
+                        "No Group"
+                    )
+                })
+
             st.dataframe(
-                pd.DataFrame(students),
+                pd.DataFrame(display_students),
                 use_container_width=True
             )
+
         else:
             st.info("No students registered yet.")
 
-    except Exception:
-        st.error("Could not load students.")
+    except Exception as e:
+        st.error(f"Unable to load students: {e}")
+
 
 # ---------------- MARK ATTENDANCE ----------------
 
 elif menu == "Mark Attendance":
-    st.title("📝 Mark Attendance")
+
+    st.title("📝 Mark Student Attendance")
 
     try:
         students = get_students()
+        groups = get_groups()
 
         if not students:
             st.warning("Please add students first.")
+
         else:
-            student_options = {
-                f'{s["name"]} ({s["roll_number"]})': s
-                for s in students
+
+            group_filter_options = {
+                "All Groups": None
             }
 
-            selected = st.selectbox(
-                "Select Student",
-                list(student_options.keys())
+            for g in groups:
+                group_filter_options[g["group_name"]] = g["id"]
+
+            selected_group = st.selectbox(
+                "Filter by Class / Group",
+                list(group_filter_options.keys())
             )
 
-            if st.button("Mark Present", use_container_width=True):
-                student = student_options[selected]
+            selected_group_id = group_filter_options[
+                selected_group
+            ]
 
-                try:
-                    supabase.table("attendance_records").insert({
-                        "student_id": student["id"],
-                        "name": student["name"],
-                        "attendance_date": str(date.today()),
-                        "attendance_time": datetime.now().astimezone().isoformat(),
-                        "status": "Present"
-                    }).execute()
+            if selected_group_id is not None:
+                filtered_students = [
+                    s for s in students
+                    if s.get("group_id") == selected_group_id
+                ]
+            else:
+                filtered_students = students
 
-                    st.success(f'Attendance marked for {student["name"]}!')
+            if not filtered_students:
+                st.warning("No students found in this group.")
 
-                except Exception:
-                    st.warning("Attendance may already be marked for today.")
+            else:
 
-    except Exception:
-        st.error("Unable to load student list.")
+                student_options = {
+                    f'{s["name"]} ({s["roll_number"]})': s
+                    for s in filtered_students
+                }
+
+                selected_student = st.selectbox(
+                    "Select Student",
+                    list(student_options.keys())
+                )
+
+                attendance_status = st.radio(
+                    "Attendance Status",
+                    ["Present", "Absent"],
+                    horizontal=True
+                )
+
+                if st.button(
+                    "Save Attendance",
+                    use_container_width=True
+                ):
+
+                    student = student_options[selected_student]
+
+                    try:
+                        supabase.table(
+                            "attendance_records"
+                        ).insert({
+                            "student_id": student["id"],
+                            "name": student["name"],
+                            "attendance_date": str(date.today()),
+                            "attendance_time": datetime.now().astimezone().isoformat(),
+                            "status": attendance_status
+                        }).execute()
+
+                        st.success(
+                            f'{student["name"]} marked {attendance_status}!'
+                        )
+
+                    except Exception as e:
+                        st.warning(
+                            "Attendance could not be saved. "
+                            "It may already be marked for today."
+                        )
+                        st.caption(str(e))
+
+    except Exception as e:
+        st.error(f"Attendance Error: {e}")
+
 
 # ---------------- ATTENDANCE RECORDS ----------------
 
 elif menu == "Attendance Records":
+
     st.title("📋 Attendance Records")
 
     try:
         records = get_attendance()
 
         if records:
+
             df = pd.DataFrame(records)
 
-            st.dataframe(df, use_container_width=True)
+            st.dataframe(
+                df,
+                use_container_width=True
+            )
 
-            csv = df.to_csv(index=False).encode("utf-8")
+            csv = df.to_csv(
+                index=False
+            ).encode("utf-8")
 
             st.download_button(
                 "⬇️ Download Attendance CSV",
@@ -204,10 +447,16 @@ elif menu == "Attendance Records":
                 "attendance_records.csv",
                 "text/csv"
             )
+
         else:
             st.info("No attendance records available.")
 
-    except Exception:
-        st.error("Unable to load attendance records.")
+    except Exception as e:
+        st.error(f"Unable to load attendance records: {e}")
 
-st.sidebar.caption("AI Smart Attendance Pro | Version 1.0")
+
+# ---------------- FOOTER ----------------
+
+st.sidebar.caption(
+    "AI Smart Attendance Pro | Version 2.0"
+)
