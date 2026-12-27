@@ -100,42 +100,6 @@ if menu == "Groups":
 
     description = st.text_area("Description")
 
-        submitted = st.form_submit_button("Create Group")
-
-        if submitted:
-            if group_name.strip():
-                try:
-                    supabase.table("groups").insert({
-                        "group_name": group_name.strip(),
-                        "group_type": custom_group_type.strip() if group_type == "Other" else group_type,
-                        "description": description.strip()
-                    }).execute()
-
-                    st.success("Group created successfully!")
-                    st.rerun()
-
-                except Exception as e:
-                    st.error(f"Group Error: {e}")
-            else:
-                st.warning("Please enter a group name.")
-
-    st.divider()
-    st.subheader("Registered Groups")
-
-    try:
-        groups = supabase.table("groups").select("*").order("id").execute().data
-
-        if groups:
-            st.dataframe(
-                pd.DataFrame(groups),
-                use_container_width=True
-            )
-        else:
-            st.info("No groups created yet.")
-
-    except Exception as e:
-        st.error(f"Unable to load groups: {e}")
-
 
 # ---------------- STUDENTS ----------------
 
