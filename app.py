@@ -238,12 +238,13 @@ elif menu == "Students":
 
     st.title("👨‍🎓 Students Management")
 
+    # ADD NEW STUDENT
+    st.subheader("Register New Student")
+
     try:
         groups = get_groups()
 
-        group_options = {
-            "No Group": None
-        }
+        group_options = {"No Group": None}
 
         for g in groups:
             label = f'{g["group_name"]} ({g["group_type"]})'
@@ -259,9 +260,7 @@ elif menu == "Students":
                 list(group_options.keys())
             )
 
-            submitted = st.form_submit_button(
-                "Add Student"
-            )
+            submitted = st.form_submit_button("Add Student")
 
             if submitted:
 
@@ -288,6 +287,7 @@ elif menu == "Students":
 
     st.divider()
 
+    # REGISTERED STUDENTS
     st.subheader("Registered Students")
 
     try:
@@ -305,62 +305,73 @@ elif menu == "Students":
 
             for s in students:
                 display_students.append({
-    "ID": s["id"],
-    "Name": s["name"],
-    "Roll Number": s["roll_number"],
-    "Group": group_names.get(
-        s.get("group_id"),
-        "No Group"
-    ),
-    "Status": "Active" if s.get("is_active", True) else "Inactive"
-})
+                    "ID": s["id"],
+                    "Name": s["name"],
+                    "Roll Number": s["roll_number"],
+                    "Group": group_names.get(
+                        s.get("group_id"),
+                        "No Group"
+                    ),
+                    "Status": (
+                        "Active"
+                        if s.get("is_active", True)
+                        else "Inactive"
+                    )
+                })
 
             st.dataframe(
                 pd.DataFrame(display_students),
                 use_container_width=True
             )
+
+            # MANAGE STUDENT STATUS
             st.divider()
-st.subheader("Manage Student Status")
+            st.subheader("Manage Student Status")
 
-student_actions = {
-    f'{s["name"]} ({s["roll_number"]})': s
-    for s in students
-}
+            student_actions = {
+                f'{s["name"]} ({s["roll_number"]})': s
+                for s in students
+            }
 
-selected_action = st.selectbox(
-    "Select Student",
-    list(student_actions.keys()),
-    key="manage_student"
-)
+            selected_action = st.selectbox(
+                "Select Student",
+                list(student_actions.keys()),
+                key="manage_student"
+            )
 
-selected_record = student_actions[selected_action]
+            selected_record = student_actions[selected_action]
 
-if selected_record.get("is_active", True):
+            if selected_record.get("is_active", True):
 
-    if st.button("Deactivate / Dropout Student"):
-        supabase.table("students").update({
-            "is_active": False
-        }).eq("id", selected_record["id"]).execute()
+                if st.button("Deactivate / Dropout Student"):
 
-        st.success("Student deactivated successfully!")
-        st.rerun()
+                    supabase.table("students").update({
+                        "is_active": False
+                    }).eq(
+                        "id", selected_record["id"]
+                    ).execute()
 
-else:
+                    st.success("Student deactivated successfully!")
+                    st.rerun()
 
-    if st.button("Reactivate Student"):
-        supabase.table("students").update({
-            "is_active": True
-        }).eq("id", selected_record["id"]).execute()
+            else:
 
-        st.success("Student reactivated successfully!")
-        st.rerun()
+                if st.button("Reactivate Student"):
+
+                    supabase.table("students").update({
+                        "is_active": True
+                    }).eq(
+                        "id", selected_record["id"]
+                    ).execute()
+
+                    st.success("Student reactivated successfully!")
+                    st.rerun()
 
         else:
             st.info("No students registered yet.")
 
     except Exception as e:
         st.error(f"Unable to load students: {e}")
-
 
 # ---------------- MARK ATTENDANCE ----------------
 
