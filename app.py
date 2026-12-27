@@ -742,40 +742,216 @@ elif menu == "Mark Attendance":
     except Exception as e:
         st.error(f"Attendance Error: {e}")
 
+
 # ---------------- ATTENDANCE RECORDS ----------------
 
 elif menu == "Attendance Records":
 
     st.title("📋 Attendance Records")
+    st.caption("View, filter and download student attendance reports.")
 
     try:
         records = get_attendance()
+        students = get_students()
+        groups = get_groups()
 
         if records:
 
             df = pd.DataFrame(records)
 
-            st.dataframe(
-                df,
-                use_container_width=True,
-                hide_index=True
+            # Add class/group information
+            student_group_map = {
+                s["id"]: s.get("group_id")
+                for s in students
+            }
+
+            group_name_map = {
+                g["id"]: f'{g["group_name"]} ({g["group_type"]})'
+                for g in groups
+            }
+
+            df["Group"] = df["student_id"].map(
+                student_group_map
+            ).map(group_name_map).fillna("Unknown")
+
+            # Format dates
+            df["attendance_date"] = pd.to_datetime(
+                df["attendance_date"]
+            ).dt.date
+
+            st.divider()
+
+            # ---------------- FILTERS ----------------
+
+            st.subheader("Filter Attendance")
+
+            filter_col1, filter_col2 = st.columns(2)
+
+            with filter_col1:
+                selected_group = st.selectbox(
+                    "Class / Group",
+                    ["All Groups"] + sorted(
+                        df["Group"].dropna().unique().tolist()
+                    )
+                )
+
+            with filter_col2:
+                search_student = st.text_input(
+                    "Search Student",
+                    placeholder="Name, Student ID or Roll Number"
+                )
+
+            min_date = min(df["attendance_date"])
+            max_date = max(df["attendance_date"])
+
+            date_range = st.date_input(
+                "Attendance Date Range",
+                value=(min_date, max_date),
+                min_value=min_date,
+                max_value=max_date
             )
 
-            csv = df.to_csv(index=False).encode("utf-8")
+            # ---------------- APPLY FILTERS ----------------
 
-            st.download_button(
-                "⬇️ Download Attendance CSV",
-                csv,
-                "attendance_records.csv",
-                "text/csv"
-            )
+            filtered_df = df.copy()
+
+            if selected_group != "All Groups":
+                filtered_df = filtered_df[
+                    filtered_df["Group"] == selected_group
+                ]
+
+            if len(date_range) == 2:
+                start_date, end_date = date_range
+
+                filtered_df = filtered_df[
+                    (filtered_df["attendance_date"] >= start_date)
+                    & (filtered_df["attendance_date"] <= end_date)
+                ]
+
+            if search_student.strip():
+                search_text = search_student.strip().lower()
+
+                searchable_columns = [
+                    "name",
+                    "office_student_id",
+                    "roll_number"
+                ]
+
+                search_mask = pd.Series(
+                    False,
+                    index=filtered_df.index
+                )
+
+                for column in searchable_columns:
+                    if column in filtered_df.columns:
+                        search_mask |= (
+                            filtered_df[column]
+                            .fillna("")
+                            .astype(str)
+                            .str.lower()
+                            .str.contains(search_text, regex=False)
+                        )
+
+                filtered_df = filtered_df[search_mask]
+
+            st.divider()
+
+            # ---------------- SUMMARY ----------------
+
+            st.subheader("Attendance Summary")
+
+            total_records = len(filtered_df)
+
+            present_count = (
+                filtered_df["status"] == "Present"
+            ).sum()
+
+            absent_count = (
+                filtered_df["status"] == "Absent"
+            ).sum()
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.metric("Total Records", total_records)
+            col2.metric("Present", int(present_count))
+            col3.metric("Absent", int(absent_count))
+
+            if total_records > 0:
+                attendance_percentage = (
+                    present_count / total_records
+                ) * 100
+
+                st.progress(
+                    float(attendance_percentage / 100)
+                )
+
+                st.caption(
+                    f"Attendance Percentage: "
+                    f"{attendance_percentage:.1f}%"
+                )
+
+            st.divider()
+
+            # ---------------- RECORDS TABLE ----------------
+
+            st.subheader("Detailed Attendance Report")
+
+            if not filtered_df.empty:
+
+                display_columns = [
+                    "office_student_id",
+                    "name",
+                    "roll_number",
+                    "Group",
+                    "attendance_date",
+                    "attendance_time",
+                    "status"
+                ]
+
+                display_columns = [
+                    c for c in display_columns
+                    if c in filtered_df.columns
+                ]
+
+                display_df = filtered_df[display_columns].copy()
+
+                display_df = display_df.rename(columns={
+                    "office_student_id": "Student ID",
+                    "name": "Student Name",
+                    "roll_number": "Roll Number",
+                    "attendance_date": "Date",
+                    "attendance_time": "Time",
+                    "status": "Status"
+                })
+
+                st.dataframe(
+                    display_df,
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+                # ---------------- CSV DOWNLOAD ----------------
+
+                csv = display_df.to_csv(
+                    index=False
+                ).encode("utf-8-sig")
+
+                st.download_button(
+                    label="⬇️ Download Filtered Report (CSV)",
+                    data=csv,
+                    file_name="attendance_report.csv",
+                    mime="text/csv",
+                    use_container_width=True
+                )
+
+            else:
+                st.info("No records match the selected filters.")
 
         else:
-            st.info("No attendance records available.")
+            st.info("No attendance records available yet.")
 
     except Exception as e:
         st.error(f"Unable to load attendance records: {e}")
-
 
 # ---------------- FOOTER ----------------
 
