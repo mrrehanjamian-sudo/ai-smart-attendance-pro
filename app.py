@@ -629,15 +629,16 @@ elif menu == "Mark Attendance":
                 st.divider()
 
                 st.subheader(f"Attendance for {selected_group}")
+                st.caption("Daily Student Attendance Register")
 
                 st.write(
                     f"Date: {date.today().strftime('%d-%m-%Y')}"
                 )
 
-                st.info(
-                    "Default status is Present. "
-                    "Change absent students to Absent before saving."
-                )
+                st.caption(
+    "📌 Attendance update karein: Jo students class mein present nahi hain, "
+    "unke Status ko Absent select karein. Baaki students Present rahenge."
+)
 
                 attendance_df = pd.DataFrame(attendance_data)
 
