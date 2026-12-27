@@ -305,15 +305,15 @@ elif menu == "Students":
 
             for s in students:
                 display_students.append({
-                    "ID": s["id"],
-                    "Name": s["name"],
-                    "Roll Number": s["roll_number"],
-                    "Group": group_names.get(
-                        s.get("group_id"),
-                        "No Group"
-                    )
-                    "Status": "Active" if s.get("is_active", True) else "Inactive"
-                })
+    "ID": s["id"],
+    "Name": s["name"],
+    "Roll Number": s["roll_number"],
+    "Group": group_names.get(
+        s.get("group_id"),
+        "No Group"
+    ),
+    "Status": "Active" if s.get("is_active", True) else "Inactive"
+})
 
             st.dataframe(
                 pd.DataFrame(display_students),
@@ -370,6 +370,10 @@ elif menu == "Mark Attendance":
 
     try:
         students = get_students()
+        students = [
+    s for s in students
+    if s.get("is_active", True)
+]
         groups = get_groups()
 
         if not students:
