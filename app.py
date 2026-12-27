@@ -606,11 +606,66 @@ elif menu == "Mark Attendance":
                     if str(r["attendance_date"]) == today
                 }
 
+                st.divider()
+                st.subheader("Daily Attendance Register")
+                st.caption("Select attendance status for each student.")
+
+                # Store attendance selections in session state
                 attendance_data = []
 
                 for s in class_students:
 
-                    existing = today_records.get(s["id"])
+                    student_id = s["id"]
+                    existing = today_records.get(student_id)
+
+                    default_status = (
+                        existing["status"] if existing else "Present"
+                    )
+
+                    state_key = (
+                        f"attendance_{selected_group_id}_{today}_{student_id}"
+                    )
+
+                    if state_key not in st.session_state:
+                        st.session_state[state_key] = default_status
+
+                    current_status = st.session_state[state_key]
+
+                    st.markdown(
+                        f"**{s.get('office_student_id') or 'N/A'} — {s['name']}**"
+                    )
+
+                    st.caption(f"Roll No.: {s['roll_number']}")
+
+                    present_col, absent_col = st.columns(2)
+
+                    with present_col:
+                        if st.button(
+                            "✓  PRESENT",
+                            key=f"present_{selected_group_id}_{today}_{student_id}",
+                            type=(
+                                "primary"
+                                if current_status == "Present"
+                                else "secondary"
+                            ),
+                            use_container_width=True
+                        ):
+                            st.session_state[state_key] = "Present"
+                            st.rerun()
+
+                    with absent_col:
+                        if st.button(
+                            "✕  ABSENT",
+                            key=f"absent_{selected_group_id}_{today}_{student_id}",
+                            type=(
+                                "primary"
+                                if current_status == "Absent"
+                                else "secondary"
+                            ),
+                            use_container_width=True
+                        ):
+                            st.session_state[state_key] = "Absent"
+                            st.rerun()
 
                     attendance_data.append({
                         "Student ID / Enrollment No.": (
@@ -618,50 +673,14 @@ elif menu == "Mark Attendance":
                         ),
                         "Student Name": s["name"],
                         "Roll Number": s["roll_number"],
-                        "Status": (
-                            existing["status"]
-                            if existing
-                            else "Present"
-                        ),
-                        "student_db_id": s["id"]
+                        "Status": st.session_state[state_key],
+                        "student_db_id": student_id
                     })
 
-                st.divider()
+                    st.divider()
 
-                st.subheader(f"Attendance for {selected_group}")
-                st.caption("Daily Student Attendance Register")
-
-                st.write(
-                    f"Date: {date.today().strftime('%d-%m-%Y')}"
-                )
-
-                st.caption(
-    "📌 Attendance update karein: Jo students class mein present nahi hain, "
-    "unke Status ko Absent select karein. Baaki students Present rahenge."
-)
-
-                attendance_df = pd.DataFrame(attendance_data)
-
-                edited_df = st.data_editor(
-                    attendance_df,
-                    use_container_width=True,
-                    hide_index=True,
-                    disabled=[
-                        "Student ID / Enrollment No.",
-                        "Student Name",
-                        "Roll Number",
-                        "student_db_id"
-                    ],
-                    column_config={
-                        "Status": st.column_config.SelectboxColumn(
-                            "Attendance Status",
-                            options=["Present", "Absent"],
-                            required=True
-                        ),
-                        "student_db_id": None
-                    },
-                    key=f"class_attendance_{selected_group_id}_{today}"
-                )
+                # Prepare attendance data for saving
+                edited_df = pd.DataFrame(attendance_data)
 
                 present_total = (
                     edited_df["Status"] == "Present"
@@ -676,6 +695,7 @@ elif menu == "Mark Attendance":
                 col1.metric("Total Students", len(edited_df))
                 col2.metric("Present", int(present_total))
                 col3.metric("Absent", int(absent_total))
+
 
                 if st.button(
                     "💾 Save Class Attendance",
