@@ -312,12 +312,48 @@ elif menu == "Students":
                         s.get("group_id"),
                         "No Group"
                     )
+                    "Status": "Active" if s.get("is_active", True) else "Inactive"
                 })
 
             st.dataframe(
                 pd.DataFrame(display_students),
                 use_container_width=True
             )
+            st.divider()
+st.subheader("Manage Student Status")
+
+student_actions = {
+    f'{s["name"]} ({s["roll_number"]})': s
+    for s in students
+}
+
+selected_action = st.selectbox(
+    "Select Student",
+    list(student_actions.keys()),
+    key="manage_student"
+)
+
+selected_record = student_actions[selected_action]
+
+if selected_record.get("is_active", True):
+
+    if st.button("Deactivate / Dropout Student"):
+        supabase.table("students").update({
+            "is_active": False
+        }).eq("id", selected_record["id"]).execute()
+
+        st.success("Student deactivated successfully!")
+        st.rerun()
+
+else:
+
+    if st.button("Reactivate Student"):
+        supabase.table("students").update({
+            "is_active": True
+        }).eq("id", selected_record["id"]).execute()
+
+        st.success("Student reactivated successfully!")
+        st.rerun()
 
         else:
             st.info("No students registered yet.")
