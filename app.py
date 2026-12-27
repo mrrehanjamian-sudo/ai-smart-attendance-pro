@@ -150,39 +150,48 @@ if menu == "Dashboard":
 
 # ---------------- GROUPS MANAGEMENT ----------------
 
+
+# ---------------- GROUPS MANAGEMENT ----------------
+
 elif menu == "Groups":
 
     st.title("🏫 Class / Group Management")
+
     st.subheader("Create New Group")
 
-    with st.form("add_group"):
+    group_name = st.text_input(
+        "Group Name",
+        placeholder="Example: Class 10, BCA, AI & ML"
+    )
 
-        group_name = st.text_input(
-            "Class / Department / Group Name"
+    group_type = st.selectbox(
+        "Group Type",
+        [
+            "School Class",
+            "College Department",
+            "Tuition / Coaching",
+            "Other"
+        ]
+    )
+
+    # Show custom field when Other is selected
+    if group_type == "Other":
+        custom_group_type = st.text_input(
+            "Enter Custom Group Type",
+            placeholder="Example: AI & ML Centre"
         )
-
-        group_type = st.selectbox(
-            "Group Type",
-            [
-                "School Class",
-                "College Department",
-                "Tuition Class",
-                "Other"
-            ]
-        )
-
+    else:
         custom_group_type = ""
 
-        if group_type == "Other":
-            custom_group_type = st.text_input(
-                "Enter Custom Group Type"
-            )
+    if st.button("Create Group", use_container_width=True):
 
-        description = st.text_area("Description")
+        if not group_name.strip():
+            st.warning("Please enter a Group Name.")
 
-        submitted = st.form_submit_button("Create Group")
+        elif group_type == "Other" and not custom_group_type.strip():
+            st.warning("Please enter your Custom Group Type.")
 
-        if submitted:
+        else:
 
             final_group_type = (
                 custom_group_type.strip()
@@ -190,43 +199,46 @@ elif menu == "Groups":
                 else group_type
             )
 
-            if not group_name.strip():
-                st.warning("Please enter a group name.")
+            try:
+                supabase.table("groups").insert({
+                    "group_name": group_name.strip(),
+                    "group_type": final_group_type
+                }).execute()
 
-            elif not final_group_type:
-                st.warning("Please enter your custom group type.")
+                st.success("Group created successfully!")
+                st.rerun()
 
-            else:
-                try:
-                    supabase.table("groups").insert({
-                        "group_name": group_name.strip(),
-                        "group_type": final_group_type,
-                        "description": description.strip()
-                    }).execute()
-
-                    st.success("Group created successfully!")
-                    st.rerun()
-
-                except Exception as e:
-                    st.error(f"Group Error: {e}")
+            except Exception as e:
+                st.error(f"Group Error: {e}")
 
     st.divider()
+
     st.subheader("Registered Groups")
 
     try:
         groups = get_groups()
 
         if groups:
+
+            display_groups = []
+
+            for g in groups:
+                display_groups.append({
+                    "Group Name": g["group_name"],
+                    "Group Type": g["group_type"]
+                })
+
             st.dataframe(
-                pd.DataFrame(groups),
-                use_container_width=True
+                pd.DataFrame(display_groups),
+                use_container_width=True,
+                hide_index=True
             )
+
         else:
             st.info("No groups created yet.")
 
     except Exception as e:
         st.error(f"Unable to load groups: {e}")
-
 
 # ---------------- STUDENTS MANAGEMENT ----------------
 
