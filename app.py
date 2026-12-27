@@ -23,8 +23,8 @@ def get_supabase():
 
 try:
     supabase = get_supabase()
-except Exception as e:
-    st.error(f"Database connection failed: {e}")
+except Exception:
+    st.error("Database connection failed. Please check Secrets.")
     st.stop()
 
 
@@ -107,48 +107,133 @@ def get_attendance():
     )
 
 
-# ---------------- DASHBOARD ----------------
+# ---------------- PROFESSIONAL DASHBOARD ----------------
 
 if menu == "Dashboard":
 
-    st.title("🎓 AI Smart Attendance Dashboard")
-    st.write("Welcome to AI Smart Attendance Pro!")
+    st.title("🎓 AI Smart Attendance Pro")
+    st.caption("Attendance Management Dashboard")
 
     try:
         students = get_students()
         groups = get_groups()
         records = get_attendance()
 
+        active_students = [
+            s for s in students
+            if s.get("is_active", True)
+        ]
+
+        today = date.today().isoformat()
+
+        today_records = [
+            r for r in records
+            if str(r["attendance_date"]) == today
+        ]
+
         present_count = sum(
-            1 for r in records if r["status"] == "Present"
+            1 for r in today_records
+            if r["status"] == "Present"
         )
 
         absent_count = sum(
-            1 for r in records if r["status"] == "Absent"
+            1 for r in today_records
+            if r["status"] == "Absent"
         )
+
+        total_marked = present_count + absent_count
+
+        attendance_percentage = (
+            (present_count / total_marked) * 100
+            if total_marked > 0
+            else 0
+        )
+
+        st.subheader("Today's Overview")
 
         col1, col2, col3, col4 = st.columns(4)
 
-        col1.metric("Total Students", len(students))
-        col2.metric("Total Groups", len(groups))
-        col3.metric("Present Records", present_count)
-        col4.metric("Absent Records", absent_count)
+        col1.metric(
+            "Total Students",
+            len(active_students)
+        )
+
+        col2.metric(
+            "Total Classes",
+            len(groups)
+        )
+
+        col3.metric(
+            "Present Today",
+            present_count
+        )
+
+        col4.metric(
+            "Absent Today",
+            absent_count
+        )
+
+        st.divider()
+
+        col1, col2 = st.columns([1, 1])
+
+        with col1:
+            st.subheader("Attendance Percentage")
+
+            st.metric(
+                "Today's Attendance",
+                f"{attendance_percentage:.1f}%"
+            )
+
+            st.progress(
+                int(round(attendance_percentage))
+            )
+
+            if total_marked == 0:
+                st.info("Today's attendance has not been marked yet.")
+
+        with col2:
+            st.subheader("Attendance Summary")
+
+            summary_df = pd.DataFrame({
+                "Status": ["Present", "Absent"],
+                "Students": [present_count, absent_count]
+            })
+
+            if total_marked > 0:
+                st.bar_chart(
+                    summary_df.set_index("Status")
+                )
+            else:
+                st.info("No attendance data available today.")
+
+        st.divider()
 
         st.subheader("Recent Attendance")
 
         if records:
+
+            recent_records = []
+
+            for r in records[:10]:
+                recent_records.append({
+                    "Student Name": r["name"],
+                    "Status": r["status"],
+                    "Date": r["attendance_date"],
+                    "Time": r.get("attendance_time", "")
+                })
+
             st.dataframe(
-                pd.DataFrame(records).head(10),
-                use_container_width=True
+                pd.DataFrame(recent_records),
+                use_container_width=True,
+                hide_index=True
             )
+
         else:
             st.info("No attendance records available.")
 
     except Exception as e:
         st.error(f"Dashboard Error: {e}")
-
-
-# ---------------- GROUPS MANAGEMENT ----------------
 
 
 # ---------------- GROUPS MANAGEMENT ----------------
@@ -174,7 +259,6 @@ elif menu == "Groups":
         ]
     )
 
-    # Show custom field when Other is selected
     if group_type == "Other":
         custom_group_type = st.text_input(
             "Enter Custom Group Type",
@@ -192,7 +276,6 @@ elif menu == "Groups":
             st.warning("Please enter your Custom Group Type.")
 
         else:
-
             final_group_type = (
                 custom_group_type.strip()
                 if group_type == "Other"
@@ -219,103 +302,121 @@ elif menu == "Groups":
         groups = get_groups()
 
         if groups:
-
-            display_groups = []
-
-            for g in groups:
-                display_groups.append({
+            display_groups = [
+                {
                     "Group Name": g["group_name"],
                     "Group Type": g["group_type"]
-                })
+                }
+                for g in groups
+            ]
 
             st.dataframe(
                 pd.DataFrame(display_groups),
                 use_container_width=True,
                 hide_index=True
             )
-
         else:
             st.info("No groups created yet.")
 
     except Exception as e:
         st.error(f"Unable to load groups: {e}")
 
-# ---------------- STUDENTS MANAGEMENT ----------------
+
+# ---------------- PROFESSIONAL STUDENTS MANAGEMENT ----------------
 
 elif menu == "Students":
 
     st.title("👨‍🎓 Students Management")
+    st.caption("Register and manage student information.")
 
-    st.subheader("Register New Student")
+    # REGISTER NEW STUDENT
 
-    try:
-        groups = get_groups()
+    with st.expander("➕ Register New Student", expanded=True):
 
-        group_options = {"No Group": None}
+        try:
+            groups = get_groups()
 
-        for g in groups:
-            label = f'{g["group_name"]} ({g["group_type"]})'
-            group_options[label] = g["id"]
+            group_options = {"Select Class / Group": None}
 
-        with st.form("add_student"):
+            for g in groups:
+                label = f'{g["group_name"]} ({g["group_type"]})'
+                group_options[label] = g["id"]
 
-            office_student_id = st.text_input(
-                 "Student ID / Enrollment No.",
-                placeholder="Example: SCH-2026-001"
-            )
+            with st.form("add_student"):
 
-            name = st.text_input("Student Name")
-            roll = st.text_input("Roll Number")
+                student_id = st.text_input(
+                    "Student ID / Enrollment No.",
+                    placeholder="Example: JM-2026-001"
+                )
 
-            selected_group = st.selectbox(
-                "Select Class / Group",
-                list(group_options.keys())
-            )
+                name = st.text_input(
+                    "Student Name",
+                    placeholder="Enter full name"
+                )
 
-            submitted = st.form_submit_button("Register Student")
+                roll = st.text_input(
+                    "Roll Number",
+                    placeholder="Enter roll number"
+                )
 
-            if submitted:
+                selected_group = st.selectbox(
+                    "Class / Group",
+                    list(group_options.keys())
+                )
 
-                if not office_student_id.strip():
-                    st.warning("Please enter the Office Student ID.")
+                submitted = st.form_submit_button(
+                    "Register Student",
+                    use_container_width=True
+                )
 
-                elif not name.strip():
-                    st.warning("Please enter the student name.")
+                if submitted:
 
-                elif not roll.strip():
-                    st.warning("Please enter the roll number.")
+                    if not student_id.strip():
+                        st.warning("Please enter Student ID / Enrollment No.")
 
-                else:
-                    try:
-                        supabase.table("students").insert({
-                            "office_student_id": office_student_id.strip(),
-                            "name": name.strip(),
-                            "roll_number": roll.strip(),
-                            "group_id": group_options[selected_group]
-                        }).execute()
+                    elif not name.strip():
+                        st.warning("Please enter Student Name.")
 
-                        st.success("Student registered successfully!")
-                        st.rerun()
+                    elif not roll.strip():
+                        st.warning("Please enter Roll Number.")
 
-                    except Exception as e:
-                        error_message = str(e).lower()
+                    elif group_options[selected_group] is None:
+                        st.warning("Please select a Class / Group.")
 
-                        if (
-                            "unique" in error_message
-                            or "duplicate" in error_message
-                            or "23505" in error_message
-                        ):
-                            st.error(
-                                "This Student ID is already registered. "
-                                "Please enter a different ID."
-                            )
-                        else:
-                            st.error(f"Student Error: {e}")
+                    else:
+                        try:
+                            supabase.table("students").insert({
+                                "office_student_id": student_id.strip(),
+                                "name": name.strip(),
+                                "roll_number": roll.strip(),
+                                "group_id": group_options[selected_group]
+                            }).execute()
 
-    except Exception as e:
-        st.error(f"Student form error: {e}")
+                            st.success("Student registered successfully!")
+                            st.rerun()
+
+                        except Exception as e:
+
+                            error_message = str(e).lower()
+
+                            if (
+                                "unique" in error_message
+                                or "duplicate" in error_message
+                                or "23505" in error_message
+                            ):
+                                st.error(
+                                    "This Student ID is already registered."
+                                )
+                            else:
+                                st.error(f"Registration Error: {e}")
+
+        except Exception as e:
+            st.error(f"Student form error: {e}")
 
     st.divider()
+
+    # STUDENT LIST
+
     st.subheader("Registered Students")
 
     try:
@@ -329,14 +430,36 @@ elif menu == "Students":
 
         if students:
 
-            display_students = []
+            search = st.text_input(
+                "🔍 Search Student",
+                placeholder="Search by Student ID, Name or Roll Number"
+            )
+
+            filtered_students = []
 
             for s in students:
+
+                search_text = search.strip().lower()
+
+                searchable = " ".join([
+                    str(s.get("office_student_id", "")),
+                    str(s.get("name", "")),
+                    str(s.get("roll_number", ""))
+                ]).lower()
+
+                if search_text in searchable:
+                    filtered_students.append(s)
+
+            display_students = []
+
+            for s in filtered_students:
                 display_students.append({
-                    "Student ID": s.get("office_student_id", ""),
-                    "Name": s["name"],
+                    "Student ID / Enrollment No.": s.get(
+                        "office_student_id", ""
+                    ),
+                    "Student Name": s["name"],
                     "Roll Number": s["roll_number"],
-                    "Group": group_names.get(
+                    "Class / Group": group_names.get(
                         s.get("group_id"),
                         "No Group"
                     ),
@@ -347,10 +470,20 @@ elif menu == "Students":
                     )
                 })
 
-            st.dataframe(
-                pd.DataFrame(display_students),
-                use_container_width=True
+            st.caption(
+                f"Showing {len(filtered_students)} of {len(students)} students"
             )
+
+            if display_students:
+                st.dataframe(
+                    pd.DataFrame(display_students),
+                    use_container_width=True,
+                    hide_index=True
+                )
+            else:
+                st.info("No matching students found.")
+
+            # MANAGE STUDENT STATUS
 
             st.divider()
             st.subheader("Manage Student Status")
@@ -370,32 +503,46 @@ elif menu == "Students":
 
             if selected_record.get("is_active", True):
 
-                if st.button("Deactivate / Dropout Student"):
+                if st.button(
+                    "Deactivate / Dropout Student",
+                    use_container_width=True
+                ):
 
-                    supabase.table("students").update({
-                        "is_active": False
-                    }).eq(
-                        "id", selected_record["id"]
-                    ).execute()
+                    try:
+                        supabase.table("students").update({
+                            "is_active": False
+                        }).eq(
+                            "id", selected_record["id"]
+                        ).execute()
 
-                    st.success("Student deactivated successfully!")
-                    st.rerun()
+                        st.success("Student deactivated successfully!")
+                        st.rerun()
+
+                    except Exception as e:
+                        st.error(f"Update Error: {e}")
 
             else:
 
-                if st.button("Reactivate Student"):
+                if st.button(
+                    "Reactivate Student",
+                    use_container_width=True
+                ):
 
-                    supabase.table("students").update({
-                        "is_active": True
-                    }).eq(
-                        "id", selected_record["id"]
-                    ).execute()
+                    try:
+                        supabase.table("students").update({
+                            "is_active": True
+                        }).eq(
+                            "id", selected_record["id"]
+                        ).execute()
 
-                    st.success("Student reactivated successfully!")
-                    st.rerun()
+                        st.success("Student reactivated successfully!")
+                        st.rerun()
+
+                    except Exception as e:
+                        st.error(f"Update Error: {e}")
 
         else:
-            st.info("No students registered yet.")
+            st.info("No students registered yet. Register your first student above.")
 
     except Exception as e:
         st.error(f"Unable to load students: {e}")
@@ -422,9 +569,7 @@ elif menu == "Mark Attendance":
 
         else:
 
-            group_filter_options = {
-                "All Groups": None
-            }
+            group_filter_options = {"All Groups": None}
 
             for g in groups:
                 group_filter_options[g["group_name"]] = g["id"]
@@ -473,9 +618,7 @@ elif menu == "Mark Attendance":
                     student = student_options[selected_student]
 
                     try:
-                        supabase.table(
-                            "attendance_records"
-                        ).insert({
+                        supabase.table("attendance_records").insert({
                             "student_id": student["id"],
                             "name": student["name"],
                             "attendance_date": str(date.today()),
@@ -513,7 +656,8 @@ elif menu == "Attendance Records":
 
             st.dataframe(
                 df,
-                use_container_width=True
+                use_container_width=True,
+                hide_index=True
             )
 
             csv = df.to_csv(index=False).encode("utf-8")
@@ -534,6 +678,5 @@ elif menu == "Attendance Records":
 
 # ---------------- FOOTER ----------------
 
-st.sidebar.caption(
-    "AI Smart Attendance Pro | Version 2.1"
-)
+st.sidebar.divider()
+st.sidebar.caption("AI Smart Attendance Pro | Version 2.0")
