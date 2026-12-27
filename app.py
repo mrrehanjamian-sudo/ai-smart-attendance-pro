@@ -1,4 +1,5 @@
 
+
 import streamlit as st
 import pandas as pd
 from datetime import datetime, date
@@ -56,7 +57,6 @@ if not st.session_state.logged_in:
 # ---------------- SIDEBAR ----------------
 
 st.sidebar.title("🎓 AI Smart Attendance")
-
 st.sidebar.success("Admin Logged In")
 
 menu = st.sidebar.radio(
@@ -153,7 +153,6 @@ if menu == "Dashboard":
 elif menu == "Groups":
 
     st.title("🏫 Class / Group Management")
-
     st.subheader("Create New Group")
 
     with st.form("add_group"):
@@ -181,9 +180,7 @@ elif menu == "Groups":
 
         description = st.text_area("Description")
 
-        submitted = st.form_submit_button(
-            "Create Group"
-        )
+        submitted = st.form_submit_button("Create Group")
 
         if submitted:
 
@@ -214,7 +211,6 @@ elif menu == "Groups":
                     st.error(f"Group Error: {e}")
 
     st.divider()
-
     st.subheader("Registered Groups")
 
     try:
@@ -238,7 +234,6 @@ elif menu == "Students":
 
     st.title("👨‍🎓 Students Management")
 
-    # ADD NEW STUDENT
     st.subheader("Register New Student")
 
     try:
@@ -252,6 +247,11 @@ elif menu == "Students":
 
         with st.form("add_student"):
 
+            office_student_id = st.text_input(
+                 "Student ID / Enrollment No.",
+                placeholder="Example: SCH-2026-001"
+            )
+
             name = st.text_input("Student Name")
             roll = st.text_input("Roll Number")
 
@@ -260,34 +260,50 @@ elif menu == "Students":
                 list(group_options.keys())
             )
 
-            submitted = st.form_submit_button("Add Student")
+            submitted = st.form_submit_button("Register Student")
 
             if submitted:
 
-                if name.strip() and roll.strip():
+                if not office_student_id.strip():
+                    st.warning("Please enter the Office Student ID.")
 
+                elif not name.strip():
+                    st.warning("Please enter the student name.")
+
+                elif not roll.strip():
+                    st.warning("Please enter the roll number.")
+
+                else:
                     try:
                         supabase.table("students").insert({
+                            "office_student_id": office_student_id.strip(),
                             "name": name.strip(),
                             "roll_number": roll.strip(),
                             "group_id": group_options[selected_group]
                         }).execute()
 
-                        st.success("Student added successfully!")
+                        st.success("Student registered successfully!")
                         st.rerun()
 
                     except Exception as e:
-                        st.error(f"Student Error: {e}")
+                        error_message = str(e).lower()
 
-                else:
-                    st.warning("Please enter name and roll number.")
+                        if (
+                            "unique" in error_message
+                            or "duplicate" in error_message
+                            or "23505" in error_message
+                        ):
+                            st.error(
+                                "This Student ID is already registered. "
+                                "Please enter a different ID."
+                            )
+                        else:
+                            st.error(f"Student Error: {e}")
 
     except Exception as e:
         st.error(f"Student form error: {e}")
 
     st.divider()
-
-    # REGISTERED STUDENTS
     st.subheader("Registered Students")
 
     try:
@@ -305,7 +321,7 @@ elif menu == "Students":
 
             for s in students:
                 display_students.append({
-                    "ID": s["id"],
+                    "Student ID": s.get("office_student_id", ""),
                     "Name": s["name"],
                     "Roll Number": s["roll_number"],
                     "Group": group_names.get(
@@ -324,12 +340,11 @@ elif menu == "Students":
                 use_container_width=True
             )
 
-            # MANAGE STUDENT STATUS
             st.divider()
             st.subheader("Manage Student Status")
 
             student_actions = {
-                f'{s["name"]} ({s["roll_number"]})': s
+                f'{s.get("office_student_id", "")} - {s["name"]} ({s["roll_number"]})': s
                 for s in students
             }
 
@@ -373,6 +388,7 @@ elif menu == "Students":
     except Exception as e:
         st.error(f"Unable to load students: {e}")
 
+
 # ---------------- MARK ATTENDANCE ----------------
 
 elif menu == "Mark Attendance":
@@ -381,10 +397,12 @@ elif menu == "Mark Attendance":
 
     try:
         students = get_students()
+
         students = [
-    s for s in students
-    if s.get("is_active", True)
-]
+            s for s in students
+            if s.get("is_active", True)
+        ]
+
         groups = get_groups()
 
         if not students:
@@ -404,9 +422,7 @@ elif menu == "Mark Attendance":
                 list(group_filter_options.keys())
             )
 
-            selected_group_id = group_filter_options[
-                selected_group
-            ]
+            selected_group_id = group_filter_options[selected_group]
 
             if selected_group_id is not None:
                 filtered_students = [
@@ -422,7 +438,7 @@ elif menu == "Mark Attendance":
             else:
 
                 student_options = {
-                    f'{s["name"]} ({s["roll_number"]})': s
+                    f'{s.get("office_student_id", "")} - {s["name"]} ({s["roll_number"]})': s
                     for s in filtered_students
                 }
 
@@ -488,9 +504,7 @@ elif menu == "Attendance Records":
                 use_container_width=True
             )
 
-            csv = df.to_csv(
-                index=False
-            ).encode("utf-8")
+            csv = df.to_csv(index=False).encode("utf-8")
 
             st.download_button(
                 "⬇️ Download Attendance CSV",
@@ -509,5 +523,5 @@ elif menu == "Attendance Records":
 # ---------------- FOOTER ----------------
 
 st.sidebar.caption(
-    "AI Smart Attendance Pro | Version 2.0"
+    "AI Smart Attendance Pro | Version 2.1"
 )
