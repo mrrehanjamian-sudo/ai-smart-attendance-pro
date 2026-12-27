@@ -75,31 +75,30 @@ def get_attendance():
 
 # ---------------- GROUPS MANAGEMENT ----------------
 
-if menu == "Groups":
+elif menu == "Groups":
     st.title("🏫 Class / Department Management")
 
     st.subheader("Create New Group")
 
-    with st.form("add_group"):
-    group_name = st.text_input("Class / Department Name")
+    with st.form    ("add_group"):
+        group_name = st.text_input("Class / Department Name")
 
-    group_type = st.selectbox(
-        "Group Type",
-        [
-            "School Class",
-            "College Department",
-            "Tuition Class",
-            "Other"
-        ]
-    )
+        group_type = st.selectbox(
+            "Group Type",
+            [
+                "School Class",
+                "College Department",
+                "Tuition Class",
+                "Other"
+            ]
+        )
 
-    custom_group_type = ""
+        custom_group_type = ""
 
-    if group_type == "Other":
-        custom_group_type = st.text_input("Enter Custom Group Type")
+        if group_type == "Other":
+            custom_group_type = st.text_input("Enter Custom Group Type")
 
-    description = st.text_area("Description")
-
+        description = st.text_area("Description")
 
 # ---------------- STUDENTS ----------------
 
