@@ -385,13 +385,14 @@ elif menu == "Mark Attendance":
                     if state_key not in st.session_state:
                         st.session_state[state_key] = default_status
 
-                    current_status = st.session_state[state_key]
+                                        current_status = st.session_state[state_key]
+
                     st.markdown(
                         f'**{s.get("office_student_id") or "N/A"} — {s["name"]}**'
                     )
                     st.caption(f'Roll No.: {s["roll_number"]}')
 
-                                       present_col, absent_col, _ = st.columns(
+                    present_col, absent_col, _ = st.columns(
                         [1, 1, 6],
                         gap="small"
                     )
