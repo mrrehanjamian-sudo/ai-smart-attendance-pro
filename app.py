@@ -338,6 +338,7 @@ elif menu == "Students":
         st.error(f"Unable to load students: {e}")
 
 # ---------------- CLASS-WISE BULK ATTENDANCE ----------------
+
 elif menu == "Mark Attendance":
     st.title("📝 Class-wise Attendance")
     st.caption("Mark attendance for the entire class in one place.")
@@ -353,8 +354,12 @@ elif menu == "Mark Attendance":
             st.warning("Please register students first.")
         else:
             group_options = {group_label(g): g["id"] for g in groups}
-            selected_group = st.selectbox("Select Class / Group", list(group_options.keys()))
+            selected_group = st.selectbox(
+                "Select Class / Group",
+                list(group_options.keys())
+            )
             selected_group_id = group_options[selected_group]
+
             class_students = [
                 s for s in active_students
                 if s.get("group_id") == selected_group_id
@@ -365,6 +370,7 @@ elif menu == "Mark Attendance":
             else:
                 today = date.today().isoformat()
                 all_records = get_attendance()
+
                 today_records = {
                     r["student_id"]: r
                     for r in all_records
@@ -374,18 +380,20 @@ elif menu == "Mark Attendance":
                 st.divider()
                 st.subheader("Daily Attendance Register")
                 st.caption("Select attendance status for each student.")
+
                 attendance_data = []
 
                 for s in class_students:
                     db_student_id = s["id"]
                     existing = today_records.get(db_student_id)
                     default_status = existing["status"] if existing else "Present"
+
                     state_key = f"attendance_{selected_group_id}_{today}_{db_student_id}"
 
                     if state_key not in st.session_state:
                         st.session_state[state_key] = default_status
 
-                                        current_status = st.session_state[state_key]
+                    current_status = st.session_state[state_key]
 
                     st.markdown(
                         f'**{s.get("office_student_id") or "N/A"} — {s["name"]}**'
@@ -424,9 +432,11 @@ elif menu == "Mark Attendance":
                         "Status": st.session_state[state_key],
                         "student_db_id": db_student_id
                     })
+
                     st.divider()
 
                 edited_df = pd.DataFrame(attendance_data)
+
                 present_total = (edited_df["Status"] == "Present").sum()
                 absent_total = (edited_df["Status"] == "Absent").sum()
 
@@ -439,6 +449,7 @@ elif menu == "Mark Attendance":
                     try:
                         current_time = datetime.now().astimezone().isoformat()
                         attendance_rows = []
+
                         for _, row in edited_df.iterrows():
                             attendance_rows.append({
                                 "student_id": int(row["student_db_id"]),
@@ -454,13 +465,15 @@ elif menu == "Mark Attendance":
                             attendance_rows,
                             on_conflict="student_id,attendance_date"
                         ).execute()
+
                         st.success("Class attendance saved successfully!")
                         st.rerun()
+
                     except Exception as e:
                         st.error(f"Could not save class attendance: {e}")
+
     except Exception as e:
         st.error(f"Attendance Error: {e}")
-
 # ---------------- ATTENDANCE RECORDS ----------------
 elif menu == "Attendance Records":
     st.title("📋 Attendance Records")
