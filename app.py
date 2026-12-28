@@ -134,7 +134,7 @@ if not st.session_state.logged_in:
                                 .execute()
                             )
 
-                            organization = organization_result.data[0]
+                                                       organization = organization_result.data[0]
 
                             supabase.table("organization_members").insert({
                                 "organization_id": organization["id"],
@@ -151,10 +151,8 @@ if not st.session_state.logged_in:
                             st.success("Organization account created successfully!")
                             st.rerun()
 
-                            except Exception as e:
-                                st.error(f"Login Error: {str(e)}")
-    
- 
+            except Exception as e:
+                st.error(f"Login Error: {str(e)}")
     # ---------------- ORGANIZATION REGISTRATION ----------------
     with register_tab:
         st.subheader("Register Your Organization")
