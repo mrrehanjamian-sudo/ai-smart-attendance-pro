@@ -157,25 +157,35 @@ if not st.session_state.logged_in:
                 )
 
 
+    
     # ---------------- ORGANIZATION REGISTRATION ----------------
     with register_tab:
         st.subheader("Register Your Organization")
+
+        organization_type = st.selectbox(
+            "Organization Type",
+            [
+                "School",
+                "College",
+                "Tuition / Coaching",
+                "Other"
+            ],
+            key="registration_org_type"
+        )
+
+        custom_organization_type = ""
+
+        if organization_type == "Other":
+            custom_organization_type = st.text_input(
+                "Custom Organization Type",
+                placeholder="Enter your organization type"
+            )
 
         with st.form("organization_registration_form"):
 
             organization_name = st.text_input(
                 "Organization Name",
-                placeholder="Enter school / college / tuition name"
-            )
-
-            organization_type = st.selectbox(
-                "Organization Type",
-                [
-                    "School",
-                    "College",
-                    "Tuition / Coaching",
-                    "Other"
-                ]
+                placeholder="Enter organization name"
             )
 
             admin_name = st.text_input(
@@ -205,12 +215,19 @@ if not st.session_state.logged_in:
 
         if register_submitted:
 
+            final_organization_type = (
+                custom_organization_type.strip()
+                if organization_type == "Other"
+                else organization_type
+            )
+
             if not all([
                 organization_name.strip(),
                 admin_name.strip(),
                 registration_email.strip(),
                 registration_password,
-                confirm_password
+                confirm_password,
+                final_organization_type
             ]):
                 st.warning("Please complete all required fields.")
 
@@ -228,7 +245,7 @@ if not st.session_state.logged_in:
                         "options": {
                             "data": {
                                 "organization_name": organization_name.strip(),
-                                "organization_type": organization_type,
+                                "organization_type": final_organization_type,
                                 "admin_name": admin_name.strip()
                             }
                         }
