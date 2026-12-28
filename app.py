@@ -391,30 +391,30 @@ elif menu == "Mark Attendance":
                     )
                     st.caption(f'Roll No.: {s["roll_number"]}')
 
-                    present_col, absent_col, _ = st.columns(
-    [1, 1, 6],
-    gap="small"
-)
+                                       present_col, absent_col, _ = st.columns(
+                        [1, 1, 6],
+                        gap="small"
+                    )
 
-with present_col:
-    if st.button(
-        "✓ Present",
-        key=f"present_{selected_group_id}_{today}_{db_student_id}",
-        type="primary" if current_status == "Present" else "secondary",
-        use_container_width=True
-    ):
-        st.session_state[state_key] = "Present"
-        st.rerun()
+                    with present_col:
+                        if st.button(
+                            "✓ Present",
+                            key=f"present_{selected_group_id}_{today}_{db_student_id}",
+                            type="primary" if current_status == "Present" else "secondary",
+                            use_container_width=True
+                        ):
+                            st.session_state[state_key] = "Present"
+                            st.rerun()
 
-with absent_col:
-    if st.button(
-        "✕ Absent",
-        key=f"absent_{selected_group_id}_{today}_{db_student_id}",
-        type="primary" if current_status == "Absent" else "secondary",
-        use_container_width=True
-    ):
-        st.session_state[state_key] = "Absent"
-        st.rerun()
+                    with absent_col:
+                        if st.button(
+                            "✕ Absent",
+                            key=f"absent_{selected_group_id}_{today}_{db_student_id}",
+                            type="primary" if current_status == "Absent" else "secondary",
+                            use_container_width=True
+                        ):
+                            st.session_state[state_key] = "Absent"
+                            st.rerun()
 
                     attendance_data.append({
                         "Student ID / Enrollment No.": s.get("office_student_id") or "",
