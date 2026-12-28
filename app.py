@@ -276,8 +276,26 @@ menu = st.sidebar.radio(
     ]
 )
 
-if st.sidebar.button("Logout"):
-    st.session_state.logged_in = False
+if st.sidebar.button("Logout", use_container_width=True):
+
+    try:
+        auth_client.auth.sign_out()
+
+    except Exception:
+        pass
+
+    session_keys = [
+        "logged_in",
+        "user_id",
+        "user_email",
+        "organization_id",
+        "user_role"
+    ]
+
+    for key in session_keys:
+        if key in st.session_state:
+            del st.session_state[key]
+
     st.rerun()
 
 # ---------------- DATA FUNCTIONS ----------------
