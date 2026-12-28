@@ -12,6 +12,7 @@ st.set_page_config(
     layout="wide"
 )
 
+
 # ---------------- DATABASE CONNECTION ----------------
 @st.cache_resource
 def get_supabase():
@@ -22,25 +23,229 @@ def get_supabase():
 
 try:
     supabase = get_supabase()
-except Exception as e:
+except Exception:
     st.error("Database connection failed. Please check Streamlit Secrets.")
     st.stop()
 
-# ---------------- ADMIN LOGIN ----------------
+
+# ---------------- AUTHENTICATION CONNECTION ----------------
+def get_auth_client():
+    if "auth_client" not in st.session_state:
+        st.session_state.auth_client = create_client(
+            st.secrets["SUPABASE_URL"],
+            st.secrets["SUPABASE_ANON_KEY"]
+        )
+    return st.session_state.auth_client
+
+
+auth_client = get_auth_client()
+
+
+# ---------------- SESSION INITIALIZATION ----------------
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
 
+
+# ---------------- ORGANIZATION LOGIN ----------------
 if not st.session_state.logged_in:
+
     st.title("🎓 AI Smart Attendance Pro")
-    st.subheader("Admin Login")
-    password = st.text_input("Enter Admin Password", type="password")
-    if st.button("Login", use_container_width=True):
-        correct_password = st.secrets["ADMIN_PASSWORD"]
-        if hmac.compare_digest(password, correct_password):
-            st.session_state.logged_in = True
-            st.rerun()
-        else:
-            st.error("Incorrect password!")
+    st.caption("Professional Attendance Management Platform")
+
+    login_tab, register_tab = st.tabs([
+        "Login",
+        "Register Organization"
+    ])
+
+    # ---------------- LOGIN ----------------
+    with login_tab:
+        st.subheader("Organization Login")
+
+        with st.form("organization_login_form"):
+            login_email = st.text_input("Email Address")
+            login_password = st.text_input(
+                "Password",
+                type="password"
+            )
+
+            login_submitted = st.form_submit_button(
+                "Login",
+                use_container_width=True
+            )
+
+        if login_submitted:
+            try:
+                response = auth_client.auth.sign_in_with_password({
+                    "email": login_email.strip(),
+                    "password": login_password
+                })
+
+                user = response.user
+
+                if not user or not response.session:
+                    st.error("Please verify your email before logging in.")
+                else:
+                    membership_result = (
+                        supabase.table("organization_members")
+                        .select("organization_id, role")
+                        .eq("user_id", user.id)
+                        .eq("is_active", True)
+                        .limit(1)
+                        .execute()
+                    )
+
+                    memberships = membership_result.data or []
+
+                    if memberships:
+                        membership = memberships[0]
+
+                        st.session_state.logged_in = True
+                        st.session_state.user_id = user.id
+                        st.session_state.user_email = user.email
+                        st.session_state.organization_id = membership["organization_id"]
+                        st.session_state.user_role = membership["role"]
+
+                        st.rerun()
+
+                    else:
+                        metadata = user.user_metadata or {}
+
+                        organization_name = metadata.get("organization_name")
+                        organization_type = metadata.get("organization_type")
+                        admin_name = metadata.get("admin_name")
+
+                        if not all([
+                            organization_name,
+                            organization_type,
+                            admin_name
+                        ]):
+                            st.error(
+                                "No organization account is linked to this user."
+                            )
+                        else:
+                            organization_result = (
+                                supabase.table("organizations")
+                                .insert({
+                                    "organization_name": organization_name,
+                                    "organization_type": organization_type,
+                                    "admin_name": admin_name,
+                                    "email": user.email
+                                })
+                                .execute()
+                            )
+
+                            organization = organization_result.data[0]
+
+                            supabase.table("organization_members").insert({
+                                "organization_id": organization["id"],
+                                "user_id": user.id,
+                                "role": "admin"
+                            }).execute()
+
+                            st.session_state.logged_in = True
+                            st.session_state.user_id = user.id
+                            st.session_state.user_email = user.email
+                            st.session_state.organization_id = organization["id"]
+                            st.session_state.user_role = "admin"
+
+                            st.success("Organization account created successfully!")
+                            st.rerun()
+
+            except Exception:
+                st.error(
+                    "Login failed. Please check your email and password."
+                )
+
+
+    # ---------------- ORGANIZATION REGISTRATION ----------------
+    with register_tab:
+        st.subheader("Register Your Organization")
+
+        with st.form("organization_registration_form"):
+
+            organization_name = st.text_input(
+                "Organization Name",
+                placeholder="Enter school / college / tuition name"
+            )
+
+            organization_type = st.selectbox(
+                "Organization Type",
+                [
+                    "School",
+                    "College",
+                    "Tuition / Coaching",
+                    "Other"
+                ]
+            )
+
+            admin_name = st.text_input(
+                "Admin / Owner Name",
+                placeholder="Enter administrator name"
+            )
+
+            registration_email = st.text_input(
+                "Email Address",
+                placeholder="Enter official email address"
+            )
+
+            registration_password = st.text_input(
+                "Create Password",
+                type="password"
+            )
+
+            confirm_password = st.text_input(
+                "Confirm Password",
+                type="password"
+            )
+
+            register_submitted = st.form_submit_button(
+                "Create Organization Account",
+                use_container_width=True
+            )
+
+        if register_submitted:
+
+            if not all([
+                organization_name.strip(),
+                admin_name.strip(),
+                registration_email.strip(),
+                registration_password,
+                confirm_password
+            ]):
+                st.warning("Please complete all required fields.")
+
+            elif len(registration_password) < 8:
+                st.warning("Password must contain at least 8 characters.")
+
+            elif registration_password != confirm_password:
+                st.error("Passwords do not match.")
+
+            else:
+                try:
+                    signup_response = auth_client.auth.sign_up({
+                        "email": registration_email.strip(),
+                        "password": registration_password,
+                        "options": {
+                            "data": {
+                                "organization_name": organization_name.strip(),
+                                "organization_type": organization_type,
+                                "admin_name": admin_name.strip()
+                            }
+                        }
+                    })
+
+                    st.success(
+                        "Registration submitted! Please verify your email "
+                        "using the confirmation link sent to your inbox. "
+                        "After verification, return here and log in."
+                    )
+
+                except Exception:
+                    st.error(
+                        "Registration failed. The email may already be registered "
+                        "or the details may be invalid."
+                    )
+
     st.stop()
 
 # ---------------- SIDEBAR ----------------
