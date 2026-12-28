@@ -134,7 +134,7 @@ if not st.session_state.logged_in:
                                 .execute()
                             )
 
-                                                       organization = organization_result.data[0]
+                            organization = organization_result.data[0]
 
                             supabase.table("organization_members").insert({
                                 "organization_id": organization["id"],
