@@ -435,9 +435,10 @@ elif menu == "Groups":
             final_type = custom_group_type.strip() if group_type == "Other" else group_type
             try:
                 supabase.table("groups").insert({
-                    "group_name": group_name.strip(),
-                    "group_type": final_type
-                }).execute()
+                 "group_name": group_name.strip(),
+                 "group_type": final_type,
+                 "organization_id": st.session_state.organization_id
+                 }).execute()
                 st.success("Group created successfully!")
                 st.rerun()
             except Exception as e:
