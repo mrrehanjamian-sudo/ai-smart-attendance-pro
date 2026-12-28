@@ -299,36 +299,49 @@ if st.sidebar.button("Logout", use_container_width=True):
     st.rerun()
 
 # ---------------- DATA FUNCTIONS ----------------
+
 def get_students():
+    organization_id = st.session_state.organization_id
+
     return (
         supabase.table("students")
         .select("*")
+        .eq("organization_id", organization_id)
         .order("id")
         .execute()
         .data
     )
 
+
 def get_groups():
+    organization_id = st.session_state.organization_id
+
     return (
         supabase.table("groups")
         .select("*")
+        .eq("organization_id", organization_id)
         .order("id")
         .execute()
         .data
     )
 
+
 def get_attendance():
+    organization_id = st.session_state.organization_id
+
     return (
         supabase.table("attendance_records")
         .select("*")
+        .eq("organization_id", organization_id)
         .order("attendance_date", desc=True)
         .execute()
         .data
     )
 
+
 def group_label(group):
     return f'{group["group_name"]} ({group["group_type"]})'
-
+    
 # ---------------- DASHBOARD ----------------
 if menu == "Dashboard":
     st.title("🎓 AI Smart Attendance Pro")
