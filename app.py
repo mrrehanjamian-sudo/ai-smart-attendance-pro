@@ -152,7 +152,7 @@ if not st.session_state.logged_in:
                             st.rerun()
 
                             except Exception as e:
-                    st.error(f"Login Error: {str(e)}")
+                                st.error(f"Login Error: {str(e)}")
     
  
     # ---------------- ORGANIZATION REGISTRATION ----------------
