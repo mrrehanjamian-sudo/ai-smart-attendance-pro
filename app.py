@@ -391,7 +391,7 @@ elif menu == "Mark Attendance":
                     )
                     st.caption(f'Roll No.: {s["roll_number"]}')
 
-                    present_col, absent_col = st.columns(2)
+                    present_col, absent_col, _ = st.columns([1, 1, 2])
                     with present_col:
                         if st.button(
                             "✓  PRESENT",
