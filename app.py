@@ -554,7 +554,8 @@ elif menu == "Students":
     st.divider()
     st.subheader("Registered Students")
     current_students = get_students()
-    group_map = {g["id"]: group_label(g) for g in get_groups()}
+    current_groups = get_groups()
+    group_map = {g["id"]: group_label(g) for g in current_groups}
     if current_students:
         display = [{
             "Student ID": s.get("office_student_id") or "",
@@ -565,12 +566,59 @@ elif menu == "Students":
             "Status": "Active" if s.get("is_active", True) else "Inactive"
         } for s in current_students]
         st.dataframe(pd.DataFrame(display), use_container_width=True, hide_index=True)
-        action_map = {
+
+        st.markdown("### Edit Student Details")
+        edit_map = {
+            f'{s.get("office_student_id") or ""} — {s["name"]} (Roll: {s.get("roll_number") or "—"})': s
+            for s in current_students
+        }
+        edit_label = st.selectbox("Select Student to Edit", list(edit_map.keys()), key="edit_student_select")
+        edit_student = edit_map[edit_label]
+        edit_group_options = {group_label(g): g["id"] for g in current_groups}
+        current_group_label = group_map.get(edit_student.get("group_id"))
+        group_labels = list(edit_group_options.keys())
+        default_group_index = group_labels.index(current_group_label) if current_group_label in group_labels else 0
+
+        with st.form("edit_student_form"):
+            edit_office_id = st.text_input(
+                "Student ID / Enrollment No.",
+                value=edit_student.get("office_student_id") or ""
+            )
+            edit_name = st.text_input("Student Name", value=edit_student.get("name") or "")
+            edit_roll = st.text_input("Roll Number", value=edit_student.get("roll_number") or "")
+            edit_group_label = st.selectbox(
+                "Class / Group",
+                group_labels,
+                index=default_group_index
+            )
+            save_student_changes = st.form_submit_button("Save Student Changes", use_container_width=True)
+
+        if save_student_changes:
+            if not all([edit_office_id.strip(), edit_name.strip(), edit_roll.strip()]):
+                st.warning("Student ID, name and roll number are required.")
+            else:
+                try:
+                    supabase.table("students").update({
+                        "office_student_id": edit_office_id.strip(),
+                        "name": edit_name.strip(),
+                        "roll_number": edit_roll.strip(),
+                        "group_id": edit_group_options[edit_group_label]
+                    }).eq("id", edit_student["id"]).eq("organization_id", ORG_ID).execute()
+                    st.success("Student details updated successfully.")
+                    st.rerun()
+                except Exception as e:
+                    if "23505" in str(e) or "duplicate" in str(e).lower():
+                        st.error("Student ID or Roll Number already exists in this organization.")
+                    else:
+                        st.error(f"Student update failed: {e}")
+
+        st.markdown("### Student Account Status")
+        status_map = {
             f'{s.get("office_student_id") or ""} — {s["name"]} ({s.get("roll_number") or ""})': s
             for s in current_students
         }
-        chosen = st.selectbox("Manage Student Status", list(action_map.keys()))
-        selected = action_map[chosen]
+        status_label = st.selectbox("Select Student", list(status_map.keys()), key="student_status_select")
+        selected = status_map[status_label]
         new_active = not selected.get("is_active", True)
         button_label = "Reactivate Student" if new_active else "Deactivate Student"
         if st.button(button_label, use_container_width=True):
