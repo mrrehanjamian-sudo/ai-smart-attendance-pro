@@ -571,92 +571,89 @@ elif menu == "Students":
                 or query in str(student.get("office_student_id") or "").casefold()
                 or query in str(student.get("roll_number") or "").casefold()
             ]
-
-        if search_student.strip():
             st.caption(f"Showing {len(filtered_students)} matching student(s).")
 
         if not filtered_students:
             st.info("No students match your search.")
         else:
             for group in current_groups:
-                group_students = [
-                    student for student in filtered_students
-                    if student.get("group_id") == group["id"]
-                ]
+                group_students = [student for student in filtered_students if student.get("group_id") == group["id"]]
                 if group_students:
                     st.markdown(f"### {group_label(group)}")
-                    display = [{
-                        "Student ID": student.get("office_student_id") or "",
-                        "Name": student.get("name") or "",
-                        "Roll Number": student.get("roll_number") or "",
-                        "Login": "Linked" if student.get("auth_user_id") else "Not linked",
-                        "Status": "Active" if student.get("is_active", True) else "Inactive"
-                    } for student in group_students]
-                    st.dataframe(pd.DataFrame(display), use_container_width=True, hide_index=True)
-
-        st.markdown("### Edit Student Details")
-        edit_map = {
-            f'{student.get("office_student_id") or ""} — {student["name"]} (Roll: {student.get("roll_number") or "—"}) [{group_map.get(student.get("group_id"), "Unknown")}]': student
-            for student in current_students
-        }
-        edit_label = st.selectbox("Select Student to Edit", list(edit_map.keys()), key="edit_student_select")
-        edit_student = edit_map[edit_label]
-        edit_group_options = {group_label(group): group["id"] for group in current_groups}
-        current_group_label = group_map.get(edit_student.get("group_id"))
-        group_labels = list(edit_group_options.keys())
-        default_group_index = group_labels.index(current_group_label) if current_group_label in group_labels else 0
-
-        with st.form("edit_student_form"):
-            edit_office_id = st.text_input(
-                "Student ID / Enrollment No.",
-                value=edit_student.get("office_student_id") or ""
-            )
-            edit_name = st.text_input("Student Name", value=edit_student.get("name") or "")
-            edit_roll = st.text_input("Roll Number", value=edit_student.get("roll_number") or "")
-            edit_group_label = st.selectbox(
-                "Class / Group",
-                group_labels,
-                index=default_group_index
-            )
-            save_student_changes = st.form_submit_button("Save Student Changes", use_container_width=True)
-
-        if save_student_changes:
-            if not all([edit_office_id.strip(), edit_name.strip(), edit_roll.strip()]):
-                st.warning("Student ID, name and roll number are required.")
-            else:
-                try:
-                    supabase.table("students").update({
-                        "office_student_id": edit_office_id.strip(),
-                        "name": edit_name.strip(),
-                        "roll_number": edit_roll.strip(),
-                        "group_id": edit_group_options[edit_group_label]
-                    }).eq("id", edit_student["id"]).eq("organization_id", ORG_ID).execute()
-                    st.success("Student details updated successfully.")
-                    st.rerun()
-                except Exception as e:
-                    if "23505" in str(e) or "duplicate" in str(e).lower():
-                        st.error("Student ID or Roll Number already exists in this organization.")
-                    else:
-                        st.error(f"Student update failed: {e}")
+                    header = st.columns([1.2, 1.5, 1, 1, 1, 0.7])
+                    for col, label in zip(header, ["Student ID", "Name", "Roll Number", "Login", "Status", "Action"]):
+                        col.markdown(f"**{label}**")
+                    for student in group_students:
+                        sid = student["id"]
+                        cols = st.columns([1.2, 1.5, 1, 1, 1, 0.7])
+                        cols[0].write(student.get("office_student_id") or "")
+                        cols[1].write(student.get("name") or "")
+                        cols[2].write(student.get("roll_number") or "")
+                        cols[3].write("Linked" if student.get("auth_user_id") else "Not linked")
+                        cols[4].write("Active" if student.get("is_active", True) else "Inactive")
+                        if cols[5].button("Edit", key=f"edit_student_row_{sid}"):
+                            st.session_state["editing_student_id"] = sid
+                            st.rerun()
+                        if st.session_state.get("editing_student_id") == sid:
+                            st.markdown(f"**Edit: {student.get('name') or 'Student'}**")
+                            edit_group_options = {group_label(g): g["id"] for g in current_groups}
+                            labels = list(edit_group_options.keys())
+                            current_label = group_map.get(student.get("group_id"))
+                            default_index = labels.index(current_label) if current_label in labels else 0
+                            with st.form(f"edit_student_form_{sid}"):
+                                edit_office_id = st.text_input("Student ID / Enrollment No.", value=student.get("office_student_id") or "")
+                                edit_name = st.text_input("Student Name", value=student.get("name") or "")
+                                edit_roll = st.text_input("Roll Number", value=student.get("roll_number") or "")
+                                edit_group = st.selectbox("Class / Group", labels, index=default_index)
+                                save = st.form_submit_button("Save Changes", use_container_width=True)
+                                cancel = st.form_submit_button("Cancel")
+                            if save:
+                                if not all([edit_office_id.strip(), edit_name.strip(), edit_roll.strip()]):
+                                    st.warning("Student ID, name and roll number are required.")
+                                else:
+                                    try:
+                                        supabase.table("students").update({
+                                            "office_student_id": edit_office_id.strip(),
+                                            "name": edit_name.strip(),
+                                            "roll_number": edit_roll.strip(),
+                                            "group_id": edit_group_options[edit_group]
+                                        }).eq("id", sid).eq("organization_id", ORG_ID).execute()
+                                        st.session_state.pop("editing_student_id", None)
+                                        st.success("Student details updated successfully.")
+                                        st.rerun()
+                                    except Exception as e:
+                                        if "23505" in str(e) or "duplicate" in str(e).lower():
+                                            st.error("Student ID or Roll Number already exists in this organization.")
+                                        else:
+                                            st.error(f"Student update failed: {e}")
+                            if cancel:
+                                st.session_state.pop("editing_student_id", None)
+                                st.rerun()
 
         st.markdown("### Student Account Status")
         status_map = {
             f'{student.get("office_student_id") or ""} — {student["name"]} ({student.get("roll_number") or ""}) [{group_map.get(student.get("group_id"), "Unknown")}]': student
             for student in current_students
         }
-        status_label = st.selectbox("Select Student", list(status_map.keys()), key="student_status_select")
-        selected = status_map[status_label]
-        new_active = not selected.get("is_active", True)
-        button_label = "Reactivate Student" if new_active else "Deactivate Student"
-        if st.button(button_label, use_container_width=True):
-            try:
-                supabase.table("students").update({
-                    "is_active": new_active
-                }).eq("id", selected["id"]).eq("organization_id", ORG_ID).execute()
-                st.success("Student status updated.")
-                st.rerun()
-            except Exception as e:
-                st.error(f"Update Error: {e}")
+        status_options = ["Select a student to view account status"] + list(status_map.keys())
+        status_label = st.selectbox("Select Student", status_options, index=0, key="student_status_select")
+        if status_label != status_options[0]:
+            selected = status_map[status_label]
+            st.write(f"**Name:** {selected.get('name') or ''}")
+            st.write(f"**Student ID:** {selected.get('office_student_id') or ''}")
+            st.write(f"**Roll Number:** {selected.get('roll_number') or ''}")
+            st.write(f"**Class / Group:** {group_map.get(selected.get('group_id'), 'Unknown')}")
+            st.write(f"**Current Status:** {'Active' if selected.get('is_active', True) else 'Inactive'}")
+            st.write(f"**Login:** {'Linked' if selected.get('auth_user_id') else 'Not linked'}")
+            new_active = not selected.get("is_active", True)
+            button_label = "Reactivate Student" if new_active else "Deactivate Student"
+            if st.button(button_label, use_container_width=True):
+                try:
+                    supabase.table("students").update({"is_active": new_active}).eq("id", selected["id"]).eq("organization_id", ORG_ID).execute()
+                    st.success("Student status updated.")
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Update Error: {e}")
     else:
         st.info("No students registered yet.")
 
