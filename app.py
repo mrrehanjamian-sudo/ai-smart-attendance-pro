@@ -1,4 +1,5 @@
 
+
 import streamlit as st
 import pandas as pd
 from datetime import datetime, date
@@ -556,25 +557,53 @@ elif menu == "Students":
     current_students = get_students()
     current_groups = get_groups()
     group_map = {g["id"]: group_label(g) for g in current_groups}
+
     if current_students:
-        display = [{
-            "Student ID": s.get("office_student_id") or "",
-            "Name": s["name"],
-            "Roll Number": s.get("roll_number") or "",
-            "Class / Group": group_map.get(s.get("group_id"), "Unknown"),
-            "Login": "Linked" if s.get("auth_user_id") else "Not linked",
-            "Status": "Active" if s.get("is_active", True) else "Inactive"
-        } for s in current_students]
-        st.dataframe(pd.DataFrame(display), use_container_width=True, hide_index=True)
+        search_student = st.text_input(
+            "Search Student",
+            placeholder="Enter student name, Student ID or Roll Number",
+            key="registered_student_search"
+        )
+        filtered_students = current_students
+        if search_student.strip():
+            query = search_student.strip().casefold()
+            filtered_students = [
+                student for student in current_students
+                if query in str(student.get("name") or "").casefold()
+                or query in str(student.get("office_student_id") or "").casefold()
+                or query in str(student.get("roll_number") or "").casefold()
+            ]
+
+        if search_student.strip():
+            st.caption(f"Showing {len(filtered_students)} matching student(s).")
+
+        if not filtered_students:
+            st.info("No students match your search.")
+        else:
+            for group in current_groups:
+                group_students = [
+                    student for student in filtered_students
+                    if student.get("group_id") == group["id"]
+                ]
+                if group_students:
+                    st.markdown(f"### {group_label(group)}")
+                    display = [{
+                        "Student ID": student.get("office_student_id") or "",
+                        "Name": student.get("name") or "",
+                        "Roll Number": student.get("roll_number") or "",
+                        "Login": "Linked" if student.get("auth_user_id") else "Not linked",
+                        "Status": "Active" if student.get("is_active", True) else "Inactive"
+                    } for student in group_students]
+                    st.dataframe(pd.DataFrame(display), use_container_width=True, hide_index=True)
 
         st.markdown("### Edit Student Details")
         edit_map = {
-            f'{s.get("office_student_id") or ""} — {s["name"]} (Roll: {s.get("roll_number") or "—"})': s
-            for s in current_students
+            f'{student.get("office_student_id") or ""} — {student["name"]} (Roll: {student.get("roll_number") or "—"}) [{group_map.get(student.get("group_id"), "Unknown")}]': student
+            for student in current_students
         }
         edit_label = st.selectbox("Select Student to Edit", list(edit_map.keys()), key="edit_student_select")
         edit_student = edit_map[edit_label]
-        edit_group_options = {group_label(g): g["id"] for g in current_groups}
+        edit_group_options = {group_label(group): group["id"] for group in current_groups}
         current_group_label = group_map.get(edit_student.get("group_id"))
         group_labels = list(edit_group_options.keys())
         default_group_index = group_labels.index(current_group_label) if current_group_label in group_labels else 0
@@ -614,8 +643,8 @@ elif menu == "Students":
 
         st.markdown("### Student Account Status")
         status_map = {
-            f'{s.get("office_student_id") or ""} — {s["name"]} ({s.get("roll_number") or ""})': s
-            for s in current_students
+            f'{student.get("office_student_id") or ""} — {student["name"]} ({student.get("roll_number") or ""}) [{group_map.get(student.get("group_id"), "Unknown")}]': student
+            for student in current_students
         }
         status_label = st.selectbox("Select Student", list(status_map.keys()), key="student_status_select")
         selected = status_map[status_label]
@@ -632,7 +661,6 @@ elif menu == "Students":
                 st.error(f"Update Error: {e}")
     else:
         st.info("No students registered yet.")
-
 
 # ---------------- TEACHERS ----------------
 elif menu == "Teachers":
